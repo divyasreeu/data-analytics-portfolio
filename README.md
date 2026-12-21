@@ -55,4 +55,4 @@ An ETL pipeline that pulls the City's expense budget from the NYC Open Data API,
 ---
 
 ## Skills
-Python · SQL · pandas · matplotlib · seaborn · scikit-learn · SQLite · DuckDB · ETL · REST APIs · Tableau · Power BI (DAX) · Jupyter Notebook
+Python · SQL · pandas · matplotlib · seaborn · scikit-learn · SQLite · DuckDB · ETL · REST APIs · Tableau · Jupyter Notebook
