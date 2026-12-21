@@ -1,4 +1,4 @@
--- DIMENSIONS for the Power BI star schema.
+-- DIMENSIONS for the star schema.
 
 -- Each publication is one snapshot of one fiscal year's budget at one stage of the
 -- NYC budget cycle: Preliminary (Jan/Feb) -> Executive (Apr/May) -> Adopted (June).

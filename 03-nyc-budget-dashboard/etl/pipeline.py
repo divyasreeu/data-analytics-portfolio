@@ -1,4 +1,4 @@
-"""NYC Expense Budget ETL: NYC Open Data API -> DuckDB warehouse -> Power BI-ready files.
+"""NYC Expense Budget ETL: NYC Open Data API -> DuckDB warehouse -> BI-ready files (Tableau).
 
 Usage:
     python -m etl.pipeline                 # incremental: only downloads new publications

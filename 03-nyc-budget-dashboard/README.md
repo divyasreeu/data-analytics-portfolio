@@ -79,9 +79,6 @@ new publications, so they finish in seconds. Flags: `--full-refresh` re-download
 everything; `--skip-extract` rebuilds from files already on disk. Set
 `NYC_OPEN_DATA_APP_TOKEN` (free from NYC Open Data) for a higher API rate limit.
 
-A Power BI version of the report is also planned. Its build steps are in [`powerbi/POWERBI_GUIDE.md`](powerbi/POWERBI_GUIDE.md).
-The DAX measures are in [`powerbi/measures.dax`](powerbi/measures.dax).
-
 ## How the data works (and the decisions this pipeline makes)
 
 OMB republishes the dataset three times a year. Each **publication** is a full
@@ -167,7 +164,6 @@ sql/05_tableau.sql     Flat, denormalized tables for BI tools that work best wit
 sql/analysis.sql       Questions answered for the Results section
 seeds/                 Agency → service-area mapping
 tableau/               Workbook generator and the packaged Tableau workbook
-powerbi/               Build guide, DAX measures, theme
 data/marts/            BI-ready Parquet + CSV (committed)
 images/                README charts and dashboard screenshots
 ```
