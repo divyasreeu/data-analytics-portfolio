@@ -2,7 +2,7 @@
 
 An end-to-end analytics project on New York City's expense budget: a Python + SQL ETL
 pipeline that pulls 1.1 million budget lines from NYC Open Data into a DuckDB star schema,
-and a Power BI report on spending by agency from FY2016 to FY2027.
+and a Power BI report (in progress) on spending by agency from FY2016 to FY2027.
 
 **Source:** [NYC Open Data, Expense Budget](https://data.cityofnewyork.us/City-Government/Expense-Budget/mwzb-yiwb)
 (dataset `mwzb-yiwb`, published by the Office of Management and Budget).
@@ -19,6 +19,8 @@ flowchart LR
 ```
 
 ## Results
+
+![City-wide budget trend and growth by agency](images/nyc_budget_overview.png)
 
 All dollar figures are net of intra-city transfers. They match the City's published
 adopted budget totals (FY2025 $112.4B, FY2026 $115.9B).
@@ -37,6 +39,7 @@ adopted budget totals (FY2025 $112.4B, FY2026 $115.9B).
   stayed flat at around 300k positions.
 
 Reproduce these with `python -m etl.analyze` ([`sql/analysis.sql`](sql/analysis.sql)).
+Regenerate the chart with `python -m etl.charts`.
 
 ## Running it
 
@@ -134,14 +137,17 @@ stops if any check fails:
 etl/extract.py         Socrata API client: incremental by publication, paging, retries, atomic writes
 etl/pipeline.py        Orchestrates extract → load → transform → checks → export
 etl/analyze.py         Runs sql/analysis.sql
+etl/charts.py          Renders images/nyc_budget_overview.png from the marts
 sql/01_staging.sql     Type casting, code normalization
 sql/02_dimensions.sql  Agency, fiscal year, publication, unit of appropriation, object class
 sql/03_facts.sql       Annual and budget-cycle facts
 sql/04_data_quality.sql
+sql/05_tableau.sql     Flat, denormalized tables for BI tools that work best without joins
 sql/analysis.sql       Questions answered for the Results section
 seeds/                 Agency → service-area mapping
 powerbi/               Build guide, DAX measures, theme
 data/marts/            Power BI-ready Parquet + CSV (committed)
+images/                README chart
 ```
 
 ## Limitations and next steps

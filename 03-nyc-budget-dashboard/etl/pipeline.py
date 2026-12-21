@@ -24,12 +24,13 @@ DB_PATH = ROOT / "data" / "nyc_budget.duckdb"
 SQL_DIR = ROOT / "sql"
 SEED_DIR = ROOT / "seeds"
 
-TRANSFORMS = ["01_staging.sql", "02_dimensions.sql", "03_facts.sql"]
+TRANSFORMS = ["01_staging.sql", "02_dimensions.sql", "03_facts.sql", "05_tableau.sql"]
 CHECKS = "04_data_quality.sql"
 EXPORT_TABLES = [
     "dim_agency", "dim_fiscal_year", "dim_publication",
     "dim_unit_of_appropriation", "dim_object_class",
     "fact_budget_annual", "fact_budget_cycle",
+    "tableau_budget_annual", "tableau_budget_cycle",
 ]
 
 log = logging.getLogger("etl")
@@ -82,7 +83,8 @@ def export(con: duckdb.DuckDBPyConnection) -> None:
     for table in EXPORT_TABLES:
         for fmt, opts in (("csv", "(HEADER, DELIMITER ',')"), ("parquet", "(FORMAT PARQUET)")):
             out = MART_DIR / f"{table}.{fmt}"
-            con.execute(f"COPY {table} TO '{out}' {opts}")
+            # ORDER BY ALL keeps output stable between runs, so git diffs show only real changes
+            con.execute(f"COPY (SELECT * FROM {table} ORDER BY ALL) TO '{out}' {opts}")
         n = con.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
         log.info("  exported %-28s %8d rows", table, n)
 
