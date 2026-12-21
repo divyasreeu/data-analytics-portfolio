@@ -1,0 +1,91 @@
+agency_number,agency_short_name,service_area
+040,Education (DOE),Education
+042,CUNY,Education
+069,Social Services (HRA/DSS),Social Services
+071,Homeless Services (DHS),Social Services
+068,Children's Services (ACS),Social Services
+125,Aging (NYC Aging),Social Services
+260,Youth & Community Dev (DYCD),Social Services
+063,Veterans' Services,Social Services
+094,Dept of Employment,Social Services
+816,Health & Mental Hygiene (DOHMH),Health
+819,Health + Hospitals,Health
+817,Dept of Mental Health,Health
+056,Police (NYPD),Public Safety & Justice
+057,Fire (FDNY),Public Safety & Justice
+072,Correction (DOC),Public Safety & Justice
+128,Criminal Justice (MOCJ),Public Safety & Justice
+781,Probation,Public Safety & Justice
+017,Emergency Management (NYCEM),Public Safety & Justice
+054,Civilian Complaint Review Board,Public Safety & Justice
+073,Board of Correction,Public Safety & Justice
+130,Juvenile Justice,Public Safety & Justice
+058,Office of Community Safety,Public Safety & Justice
+901,DA - Manhattan,Public Safety & Justice
+902,DA - Bronx,Public Safety & Justice
+903,DA - Brooklyn,Public Safety & Justice
+904,DA - Queens,Public Safety & Justice
+905,DA - Staten Island,Public Safety & Justice
+906,Special Narcotics Prosecutor,Public Safety & Justice
+827,Sanitation (DSNY),Infrastructure & Environment
+826,Environmental Protection (DEP),Infrastructure & Environment
+841,Transportation (DOT),Infrastructure & Environment
+846,Parks & Recreation,Infrastructure & Environment
+850,Design & Construction (DDC),Infrastructure & Environment
+806,Housing Preservation & Dev (HPD),Housing & Economic Development
+801,Small Business Services (SBS),Housing & Economic Development
+810,Buildings (DOB),Housing & Economic Development
+030,City Planning (DCP),Housing & Economic Development
+156,Taxi & Limousine Commission,Housing & Economic Development
+866,Consumer & Worker Protection,Housing & Economic Development
+136,Landmarks Preservation,Housing & Economic Development
+829,Business Integrity Commission,Housing & Economic Development
+126,Cultural Affairs (DCLA),Culture & Libraries
+037,New York Public Library,Culture & Libraries
+038,Brooklyn Public Library,Culture & Libraries
+039,Queens Public Library,Culture & Libraries
+035,NY Research Libraries,Culture & Libraries
+098,Miscellaneous,Citywide Obligations
+095,Pension Contributions,Citywide Obligations
+099,Debt Service,Citywide Obligations
+99C,Citywide Savings Initiatives,Citywide Obligations
+99D,Prior Year Payables,Citywide Obligations
+99P,Energy Adjustment,Citywide Obligations
+99S,Lease Adjustment,Citywide Obligations
+856,Citywide Admin Services (DCAS),General Government
+858,Technology & Innovation (OTI),General Government
+836,Finance (DOF),General Government
+025,Law Department,General Government
+002,Mayoralty,General Government
+015,Comptroller,General Government
+102,City Council,General Government
+003,Board of Elections,General Government
+004,Campaign Finance Board,General Government
+127,Financial Info Services (FISA),General Government
+820,Admin Trials & Hearings (OATH),General Government
+032,Investigation (DOI),General Government
+131,Payroll Administration,General Government
+860,Records & Info Services,General Government
+008,Office of the Actuary,General Government
+132,Independent Budget Office,General Government
+021,Admin Tax Appeals,General Government
+103,City Clerk,General Government
+101,Public Advocate,General Government
+010,BP - Manhattan,General Government
+011,BP - Bronx,General Government
+012,BP - Brooklyn,General Government
+013,BP - Queens,General Government
+014,BP - Staten Island,General Government
+226,Human Rights Commission,General Government
+213,Office of Racial Equity,General Government
+215,Commission on Racial Equity,General Government
+312,Conflicts of Interest Board,General Government
+313,Collective Bargaining,General Government
+133,Equal Employment Practices,General Government
+134,Civil Service Commission,General Government
+138,Districting Commission,General Government
+941,Public Admin - Manhattan,General Government
+942,Public Admin - Bronx,General Government
+943,Public Admin - Brooklyn,General Government
+944,Public Admin - Queens,General Government
+945,Public Admin - Staten Island,General Government
