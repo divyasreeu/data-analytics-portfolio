@@ -6,3 +6,7 @@ data/*.duckdb
 data/*.duckdb.wal
 .DS_Store
 # Marts are small enough to commit so the Power BI report opens without running the ETL.
+# Tableau Hyper API process logs
+hyperd*.log
+# Tableau lock/recovery files
+.~*.twbr

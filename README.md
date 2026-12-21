@@ -38,21 +38,21 @@ Analyst working in SQL and Python, with a background in security and cloud data.
 ---
 
 ### 3. NYC Expense Budget ETL & Dashboard
-**Tools:** Python, SQL (DuckDB), NYC Open Data API, matplotlib, Power BI (DAX)  
+**Tools:** Python, SQL (DuckDB), NYC Open Data API, Tableau (Hyper API), matplotlib  
 **Dataset:** 1.1M line items from 32 NYC Expense Budget publications, FY2016 to FY2027 (NYC Open Data)  
 
-An ETL pipeline that pulls the City's expense budget from the NYC Open Data API, loads it into a star schema in DuckDB, and runs 9 data quality checks on every build. City-wide totals match OMB's published adopted budgets (FY2025 $112.4B, FY2026 $115.9B). The output tables feed a Power BI report on spending by agency over time (in progress).
+An ETL pipeline that pulls the City's expense budget from the NYC Open Data API, loads it into a star schema in DuckDB, and runs 9 data quality checks on every build. City-wide totals match OMB's published adopted budgets (FY2025 $112.4B, FY2026 $115.9B). The output tables feed a two-page Tableau dashboard on spending by agency over time. The workbook is generated from code with the Tableau Hyper API, so it rebuilds whenever the data refreshes.
 
 **Key Findings:**
 - The adopted budget grew from $82.1B in FY17 to $126.2B in FY27, about 4.4% a year; the only decline was the pandemic budget in FY21 (-4.9%)
 - Mid-year increases grew after COVID: the modified budget ended 17% above the adopted budget in FY21, compared with about 5% before the pandemic
 - Homeless Services more than tripled, from $1.3B to $4.2B, and Health + Hospitals grew 17.7% a year, the fastest of any large agency
 
-![NYC budget charts](./03-nyc-budget-dashboard/images/nyc_budget_overview.png)
+![NYC budget Tableau dashboard](./03-nyc-budget-dashboard/images/tableau_overview.png)
 
 📁 [View Project](./03-nyc-budget-dashboard)
 
 ---
 
 ## Skills
-Python · SQL · pandas · matplotlib · seaborn · scikit-learn · SQLite · DuckDB · ETL · REST APIs · Power BI (DAX) · Jupyter Notebook
+Python · SQL · pandas · matplotlib · seaborn · scikit-learn · SQLite · DuckDB · ETL · REST APIs · Tableau · Power BI (DAX) · Jupyter Notebook
