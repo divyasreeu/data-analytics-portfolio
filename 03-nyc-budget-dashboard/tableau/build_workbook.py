@@ -9,7 +9,9 @@ Rerun after the ETL to refresh the data.
 
 To build from the dbt tables instead, opening on an added Executive Summary page:
 
-    python tableau/build_workbook.py --marts tableau/exports --out tableau/NYC_Budget_Dashboard_dbt.twbx
+    python tableau/build_workbook.py --marts tableau/exports --out "tableau/NYC Expense Budget Executive Summary.twbx"
+
+Tableau Public suggests the file name as the dashboard's title, so that one is named for its readers.
 """
 from __future__ import annotations
 
@@ -228,7 +230,7 @@ def min_filter(ds: str, calc: str, minimum: float) -> str:
 
 def worksheet(name: str, title: str, ds: str, ds_caption: str, dependencies: str, rows: str, cols: str,
               mark: str, encodings: str = "", filters: str = "", slices=(), sorts: str = "",
-              mark_color: str | None = None, labels: bool = False, subtitle: str = "",
+              mark_color: str | None = None, labels: bool = False, all_labels: bool = False, subtitle: str = "",
               line_end_labels: bool = False, axis_title: tuple[str, str, str] | None = None,
               cell_format: tuple[str, str] | None = None, cell_font_size: int | None = None) -> str:
     slice_xml = "".join(f"<column>{s}</column>" for s in slices)
@@ -238,7 +240,7 @@ def worksheet(name: str, title: str, ds: str, ds_caption: str, dependencies: str
         fmt.append(f"<format attr='mark-color' value='{mark_color}' />")
     if labels:
         fmt.append("<format attr='mark-labels-show' value='true' />")
-        fmt.append("<format attr='mark-labels-cull' value='true' />")
+        fmt.append(f"<format attr='mark-labels-cull' value='{str(not all_labels).lower()}' />")
         if line_end_labels:
             fmt.append("<format attr='mark-labels-mode' value='line-ends' />")
     pane_style = f"<style><style-rule element='mark'>{''.join(fmt)}</style-rule></style>" if fmt else ""
@@ -429,7 +431,8 @@ def build_exec_worksheets(city: list[dict], answers: dict[str, list[dict]]) -> l
             slices=[f"{x}.[none:question_id:nk]"],
             sorts=(f"<sort class='computed' column='{x}.[none:item:nk]' direction='DESC' "
                    f"using='{x}.[usr:Calculation_change_b:qk]' />"),
-            mark_color=color, labels=True, subtitle=f"{biggest_moves(answers[qid])} {note}"))
+            mark_color=color, labels=True, all_labels=True,
+            subtitle=f"{biggest_moves(answers[qid])} {note}"))
 
     sheets.append(worksheet(
         "Growth by Year", "Is this year's growth unusual?", CITY, CITY_CAP,
@@ -437,7 +440,8 @@ def build_exec_worksheets(city: list[dict], answers: dict[str, list[dict]]) -> l
         rows=f"{c}.[usr:Calculation_growth:qk]", cols=f"{c}.[none:Calculation_fy:ok]", mark="Bar",
         filters=min_filter(CITY, "Calculation_growth", -1),  # drops the first year, which has no prior year
         slices=[f"{c}.[usr:Calculation_growth:qk]"], axis_title=(f"{c}.[usr:Calculation_growth:qk]", "rows", "Growth"),
-        mark_color=BLUE, labels=True, subtitle=f"{growth_answer(city)} Adopted budget vs. prior year."))
+        mark_color=BLUE, labels=True, all_labels=True,
+        subtitle=f"{growth_answer(city)} Adopted budget vs. prior year."))
     return sheets
 
 

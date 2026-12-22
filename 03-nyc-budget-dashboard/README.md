@@ -59,7 +59,7 @@ results. Publishing the new workbook to Tableau Public is still done by hand.
 
 ![Executive Summary dashboard](images/tableau_executive_summary.png)
 
-[`tableau/NYC_Budget_Dashboard_dbt.twbx`](tableau/NYC_Budget_Dashboard_dbt.twbx) opens on this page. Each title is a
+[`tableau/NYC Expense Budget Executive Summary.twbx`](<tableau/NYC Expense Budget Executive Summary.twbx>) opens on this page. Each title is a
 question leadership would ask, and the line under each chart title answers it from the current data:
 
 | Question | Shows |

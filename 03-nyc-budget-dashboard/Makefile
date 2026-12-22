@@ -30,7 +30,7 @@ publish:          ## compare with the original pipeline, then export for Tableau
 	$(PY) -m etl.publish --target $(TARGET)
 
 workbook:         ## rebuild the Tableau workbook from the exports
-	$(PY) tableau/build_workbook.py --marts tableau/exports --out tableau/NYC_Budget_Dashboard_dbt.twbx
+	$(PY) tableau/build_workbook.py --marts tableau/exports --out "tableau/NYC Expense Budget Executive Summary.twbx"
 
 docs:             ## write dbt docs and lineage to dbt_project/target/static_index.html
 	cd dbt_project && $(DBT) docs generate --static --target $(TARGET)

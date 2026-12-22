@@ -153,7 +153,7 @@ def refresh(args: argparse.Namespace, record: dict) -> None:
 
     stage("workbooks")
     run(py, "tableau/build_workbook.py")
-    run(py, "tableau/build_workbook.py", "--marts", "tableau/exports", "--out", "tableau/NYC_Budget_Dashboard_dbt.twbx",
+    run(py, "tableau/build_workbook.py", "--marts", "tableau/exports", "--out", "tableau/NYC Expense Budget Executive Summary.twbx",
         "--refreshed", datetime.now(ZoneInfo("America/New_York")).date())
 
     STATE.parent.mkdir(exist_ok=True)
