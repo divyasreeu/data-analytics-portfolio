@@ -57,7 +57,9 @@ results. Publishing the new workbook to Tableau Public is still done by hand.
 
 ### Executive Summary
 
-![Executive Summary dashboard](images/tableau_executive_summary.png)
+**[Open the live dashboard on Tableau Public](https://public.tableau.com/app/profile/divyasree.uppalapati/viz/NYCExpenseBudgetExecutiveSummary/ExecutiveSummary)**
+
+[![Executive Summary dashboard](images/tableau_executive_summary.png)](https://public.tableau.com/app/profile/divyasree.uppalapati/viz/NYCExpenseBudgetExecutiveSummary/ExecutiveSummary)
 
 [`tableau/NYC Expense Budget Executive Summary.twbx`](<tableau/NYC Expense Budget Executive Summary.twbx>) opens on this page. Each title is a
 question leadership would ask, and the line under each chart title answers it from the current data:
