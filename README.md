@@ -23,13 +23,13 @@ Analyst working in SQL and Python, with a background in security and cloud data.
 ---
 
 ### 2. Netflix Customer Churn Analysis
-**Tools:** Python, SQL (SQLite), pandas, seaborn, scikit-learn, Jupyter Notebook  
+**Tools:** Python, SQL (SQLite), pandas, seaborn, scikit-learn, SciPy, statsmodels, Jupyter Notebook  
 **Dataset:** 5,000 customer records with subscription and engagement data (public practice dataset)  
 
 **Key Findings:**
-- Basic plan subscribers churn at 61.83%, 16 to 18 percentage points higher than Standard and Premium
-- Churned customers average only 5.92 watch hours vs. 17.45 for retained customers
-- A logistic regression model predicts churn with 88.0% accuracy against a 50.2% baseline, catching 89% of customers who actually churned
+- Low engagement has the strongest link to churn: churned customers average only 5.92 watch hours vs. 17.45 for retained customers (Welch's t-test, p < 0.001, Cohen's d = -1.09)
+- Basic plan subscribers churn at 61.83%, 16 to 18 percentage points higher than Standard and Premium (chi-square, p < 0.001, Cramér's V = 0.16)
+- A logistic regression model averages 88.0% accuracy in five-fold stratified cross-validation against a 50.3% baseline, catching 88% of customers who actually churned
 
 ![Netflix churn charts](./02-netflix-churn-analysis/netflix_churn_analysis.png)
 
