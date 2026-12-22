@@ -7,7 +7,7 @@ built with the official Tableau Hyper API), so it opens anywhere in Tableau Publ
 Desktop with no setup. Tableau Public only accepts extract-based workbooks.
 Rerun after the ETL to refresh the data.
 
-To build from the dbt tables instead, with an added Executive Summary page:
+To build from the dbt tables instead, opening on an added Executive Summary page:
 
     python tableau/build_workbook.py --marts tableau/exports --out tableau/NYC_Budget_Dashboard_dbt.twbx
 """
@@ -17,8 +17,10 @@ import argparse
 import csv
 import tempfile
 import zipfile
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from tableauhyperapi import (Connection, CreateMode, HyperProcess, SqlType, TableDefinition,
                              TableName, Telemetry, escape_string_literal)
@@ -26,12 +28,13 @@ from tableauhyperapi import (Connection, CreateMode, HyperProcess, SqlType, Tabl
 ROOT = Path(__file__).resolve().parent.parent
 MARTS = ROOT / "data" / "marts"
 OUT = Path(__file__).resolve().parent / "NYC_Budget_Dashboard.twbx"
+RUN_LOG = ROOT / "pipeline" / "run_log.csv"
 TWB_NAME = "NYC_Budget_Dashboard.twb"
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK_2 = "#191919", "#666666"
 
-ANN, CYC, EXE = "federated.annual", "federated.cycle", "federated.exec"
+ANN, CYC, EXE, CITY = "federated.annual", "federated.cycle", "federated.exec", "federated.city"
 
 
 def e(s: str) -> str:
@@ -55,6 +58,12 @@ CYCLE_COLS = [
 EXEC_COLS = [
     ("question_id", "string"), ("question", "string"), ("fiscal_year", "integer"), ("item_rank", "integer"),
     ("item", "string"), ("change_amount", "real"), ("change_pct", "real"), ("contribution_to_city_growth", "real"),
+]
+CITY_COLS = [
+    ("fiscal_year", "integer"), ("adopted_amount", "real"), ("modified_amount", "real"),
+    ("budget_variance_amount", "real"), ("budget_variance_pct", "real"), ("prior_year_adopted_amount", "real"),
+    ("adopted_change_amount", "real"), ("adopted_yoy_growth_pct", "real"), ("personal_services_share", "real"),
+    ("adopted_positions", "real"),
 ]
 
 FMT_B = 'c"$"#,##0.0"B";-"$"#,##0.0"B"'
@@ -91,6 +100,24 @@ CALCS = {
         "Calculation_change_b": ("Change ($B)", "SUM([change_amount]) / 1000000000", FMT_B, "real", "measure"),
     },
 }
+
+
+def city_calcs(adopted_fy: int, modified_fy: int) -> dict:
+    """KPI tiles. The newest year has no modified budget yet, so every caption names its year."""
+    def tile(caption, column, year, fmt, scale=""):
+        return (caption, f"SUM(IF [fiscal_year] = {year} THEN [{column}] END){scale}", fmt, "real", "measure")
+    return {
+        "Calculation_kpi_adopted": tile(f"FY{adopted_fy} adopted budget", "adopted_amount", adopted_fy,
+                                        FMT_B, " / 1000000000"),
+        "Calculation_kpi_growth": tile(f"Growth from FY{adopted_fy - 1} adopted", "adopted_yoy_growth_pct",
+                                       adopted_fy, FMT_PCT),
+        "Calculation_kpi_modified": tile(f"FY{modified_fy} modified budget", "modified_amount", modified_fy,
+                                         FMT_B, " / 1000000000"),
+        "Calculation_kpi_variance": tile(f"Variance from FY{modified_fy} adopted", "budget_variance_pct",
+                                         modified_fy, FMT_PCT),
+        "Calculation_fy": ("Fiscal Year", "'FY' + RIGHT(STR([fiscal_year]), 2)", None, "string", "dimension"),
+        "Calculation_growth": ("Growth in adopted budget", "SUM([adopted_yoy_growth_pct])", FMT_PCT, "real", "measure"),
+    }
 
 
 def calc_column(name: str, ds: str) -> str:
@@ -175,6 +202,11 @@ def deps(ds: str, dims=(), calcs=(), extra_cols=()) -> str:
     for c in extra_cols:  # calcs referenced by other calcs
         out.append(calc_column(c, ds))
     for d in dims:
+        if d in CALCS[ds]:  # a calculated dimension
+            out.append(calc_column(d, ds))
+            out.append(f"<column-instance column='[{d}]' derivation='None' name='[none:{d}:ok]' "
+                       f"pivot='key' type='ordinal' />")
+            continue
         out.append(f"<column{caption_attr(d)} datatype='string' name='[{d}]' role='dimension' type='nominal' />")
         out.append(f"<column-instance column='[{d}]' derivation='None' name='[none:{d}:nk]' "
                    f"pivot='key' type='nominal' />")
@@ -258,6 +290,7 @@ def worksheet(name: str, title: str, ds: str, ds_caption: str, dependencies: str
 
 
 ANN_CAP, CYC_CAP, EXE_CAP = "Budget by Agency (annual)", "Budget Cycle", "Executive Summary"
+CITY_CAP = "City-wide Budget (annual)"
 
 
 def build_worksheets() -> list[str]:
@@ -336,27 +369,76 @@ def build_worksheets() -> list[str]:
     return sheets
 
 
-def build_exec_worksheets(years: dict[str, int]) -> list[str]:
-    """One bar chart per executive question. Rankings are computed in dbt (rpt_executive_summary)."""
-    x = f"[{EXE}]"
-    fy, mod = years["agency_change"], years["midyear_variance"]
-    specs = [
-        ("Agency Changes", "agency_change", BLUE, f"Which agencies changed most? (FY{fy} vs. FY{fy - 1} adopted, $B)"),
-        ("Category Changes", "category_change", BLUE,
-         f"Which expenditure categories drove growth? (FY{fy} vs. FY{fy - 1} adopted, $B)"),
-        ("Adopted vs Modified Gaps", "midyear_variance", ORANGE,
-         f"Where did the modified budget differ most from adopted? (FY{mod}, $B)"),
-    ]
-    return [worksheet(
-        name, title, EXE, EXE_CAP,
-        deps(EXE, dims=["item", "question_id"], calcs=["Calculation_change_b"]),
-        rows=f"{x}.[none:item:nk]", cols=f"{x}.[usr:Calculation_change_b:qk]", mark="Bar",
-        filters=(f"<filter class='categorical' column='{x}.[none:question_id:nk]'>"
-                 f"<groupfilter function='member' level='[none:question_id:nk]' member='&quot;{qid}&quot;' /></filter>"),
-        slices=[f"{x}.[none:question_id:nk]"],
-        sorts=(f"<sort class='computed' column='{x}.[none:item:nk]' direction='DESC' "
-               f"using='{x}.[usr:Calculation_change_b:qk]' />"),
-        mark_color=color, labels=True) for name, qid, color, title in specs]
+def signed(value: float, pct: float | None = None) -> str:
+    sign = "-" if value < 0 else "+"
+    text = f"{sign}${abs(value) / 1e9:.1f}B"
+    return text if pct is None else f"{text}, {pct:+.1%}"
+
+
+def biggest_moves(rows: list[dict]) -> str:
+    """One-line answer: the largest increase and decrease among the ranked rows."""
+    parts = []
+    for word, pick, keep in (("increase", max, lambda v: v > 0), ("decrease", min, lambda v: v < 0)):
+        found = [r for r in rows if keep(float(r["change_amount"]))]
+        if found:
+            r = pick(found, key=lambda r: float(r["change_amount"]))
+            pct = float(r["change_pct"]) if r["change_pct"] else None
+            parts.append(f"Largest {word}: {r['item']} ({signed(float(r['change_amount']), pct)}).")
+    return " ".join(parts)
+
+
+def growth_answer(city: list[dict]) -> str:
+    growth = [(int(r["fiscal_year"]), float(r["adopted_yoy_growth_pct"])) for r in city if r["adopted_yoy_growth_pct"]]
+    (year, latest), earlier = growth[-1], [g for _, g in growth[:-1]]
+    return (f"FY{year} grew {latest:+.1%}. The average for FY{growth[0][0]} to FY{growth[-2][0]} was "
+            f"{sum(earlier) / len(earlier):+.1%} a year.")
+
+
+def build_exec_worksheets(city: list[dict], answers: dict[str, list[dict]]) -> list[str]:
+    """The questions leadership asks, each title a question and each subtitle its answer from the data.
+    Rankings are computed in dbt (rpt_executive_summary), city-wide metrics in rpt_city_budget_annual."""
+    x, c = f"[{EXE}]", f"[{CITY}]"
+    fy, mod = (int(answers[q][0]["fiscal_year"]) for q in ("agency_change", "midyear_variance"))
+    sheets = []
+    for name, title, calcs in [
+        ("Budget Size and Growth", "How big is the budget, and how fast is it growing?",
+         ["Calculation_kpi_adopted", "Calculation_kpi_growth"]),
+        ("Change After Adoption", "How much did the last budget change after it was adopted?",
+         ["Calculation_kpi_modified", "Calculation_kpi_variance"]),
+    ]:
+        sheets.append(worksheet(
+            name, title, CITY, CITY_CAP, deps(CITY, calcs=calcs),
+            rows="", cols=f"{c}.[:Measure Names]", mark="Text",
+            encodings=f"<text column='{c}.[Multiple Values]' />",
+            filters=measure_names_filter(CITY, calcs), slices=[f"{c}.[:Measure Names]"], cell_font_size=18))
+
+    for name, qid, color, title, note in [
+        ("Agency Changes", "agency_change", BLUE, "Which agencies got the largest increases?",
+         f"10 largest changes, FY{fy} vs. FY{fy - 1} adopted, $B."),
+        ("Category Changes", "category_change", BLUE, "Which spending categories drove the change?",
+         f"10 largest changes, FY{fy} vs. FY{fy - 1} adopted, $B. UNSPECIFIED = no category in the City's data."),
+        ("Adopted vs Modified Gaps", "midyear_variance", ORANGE, "Which agencies changed most after adoption?",
+         f"10 largest gaps, FY{mod} modified vs. adopted, $B."),
+    ]:
+        sheets.append(worksheet(
+            name, title, EXE, EXE_CAP,
+            deps(EXE, dims=["item", "question_id"], calcs=["Calculation_change_b"]),
+            rows=f"{x}.[none:item:nk]", cols=f"{x}.[usr:Calculation_change_b:qk]", mark="Bar",
+            filters=(f"<filter class='categorical' column='{x}.[none:question_id:nk]'>"
+                     f"<groupfilter function='member' level='[none:question_id:nk]' member='&quot;{qid}&quot;' /></filter>"),
+            slices=[f"{x}.[none:question_id:nk]"],
+            sorts=(f"<sort class='computed' column='{x}.[none:item:nk]' direction='DESC' "
+                   f"using='{x}.[usr:Calculation_change_b:qk]' />"),
+            mark_color=color, labels=True, subtitle=f"{biggest_moves(answers[qid])} {note}"))
+
+    sheets.append(worksheet(
+        "Growth by Year", "Is this year's growth unusual?", CITY, CITY_CAP,
+        deps(CITY, dims=["Calculation_fy"], calcs=["Calculation_growth"]),
+        rows=f"{c}.[usr:Calculation_growth:qk]", cols=f"{c}.[none:Calculation_fy:ok]", mark="Bar",
+        filters=min_filter(CITY, "Calculation_growth", -1),  # drops the first year, which has no prior year
+        slices=[f"{c}.[usr:Calculation_growth:qk]"], axis_title=(f"{c}.[usr:Calculation_growth:qk]", "rows", "Growth"),
+        mark_color=BLUE, labels=True, subtitle=f"{growth_answer(city)} Adopted budget vs. prior year."))
+    return sheets
 
 
 # ---------------------------------------------------------------- dashboards
@@ -370,17 +452,21 @@ def zone_legend(zid: int, sheet: str, field: str, x: int, y: int, w: int, h: int
             f"param='{field}' show-title='false' type='color' w='{w}' x='{x}' y='{y}' />")
 
 
-def zone_text(zid: int, text: str, sub: str, x: int, y: int, w: int, h: int) -> str:
+def zone_text(zid: int, text: str, sub: str, x: int, y: int, w: int, h: int, size: int = 20) -> str:
     return (f"<zone h='{h}' id='{zid}' type='text' w='{w}' x='{x}' y='{y}'><formatted-text>"
-            f"<run bold='true' fontcolor='{INK}' fontsize='20'>{e(text)}</run><run>Æ&#10;</run>"
+            f"<run bold='true' fontcolor='{INK}' fontsize='{size}'>{e(text)}</run><run>Æ&#10;</run>"
             f"<run fontcolor='{INK_2}' fontsize='10'>{e(sub)}</run></formatted-text></zone>")
 
 
-def dashboard(name: str, zones: list[str], sources=((ANN, ANN_CAP), (CYC, CYC_CAP))) -> str:
+def dashboard(name: str, zones: list[str], sources=((ANN, ANN_CAP), (CYC, CYC_CAP)),
+              size: tuple[int, int] | None = None) -> str:
+    """size is a fixed (width, height) in pixels. Without it the page fits whatever window it is opened in."""
+    size_xml = (f"\n  <size maxheight='{size[1]}' maxwidth='{size[0]}' minheight='{size[1]}' minwidth='{size[0]}' />"
+                if size else "")
     source_xml = "\n".join(f"    <datasource caption='{e(cap)}' name='{ds}' />" for ds, cap in sources)
     return f"""
 <dashboard name='{e(name)}'>
-  <style />
+  <style />{size_xml}
   <datasources>
 {source_xml}
   </datasources>
@@ -414,16 +500,23 @@ def build_dashboards(last_year: int) -> list[str]:
     return [overview, growth]
 
 
-def build_exec_dashboard() -> str:
+def build_exec_dashboard(last_year: int, refreshed: date | None, published: date) -> str:
+    day = lambda d: f"{d:%B} {d.day}, {d.year}"
     return dashboard("Executive Summary", [
-        zone_text(2, "What changed, and where", SOURCE, 0, 0, 100000, 10000),
-        zone_sheet(3, "Agency Changes", 0, 10000, 50000, 45000),
-        zone_sheet(4, "Category Changes", 50000, 10000, 50000, 45000),
-        zone_sheet(5, "Adopted vs Modified Gaps", 0, 55000, 100000, 45000),
-    ], sources=((EXE, EXE_CAP),))
+        zone_text(2, f"NYC Expense Budget: Executive Summary, FY{last_year}", SOURCE, 0, 0, 68000, 10000),
+        zone_text(3, "Data refreshed", f"{day(refreshed) if refreshed else 'Not recorded'}. "
+                  f"Latest City publication: {day(published)}.", 68000, 0, 32000, 10000, size=12),
+        zone_sheet(4, "Budget Size and Growth", 0, 10000, 50000, 14000),
+        zone_sheet(5, "Change After Adoption", 50000, 10000, 50000, 14000),
+        zone_sheet(6, "Agency Changes", 0, 24000, 50000, 38000),
+        zone_sheet(7, "Category Changes", 50000, 24000, 50000, 38000),
+        zone_sheet(8, "Growth by Year", 0, 62000, 50000, 38000),
+        zone_sheet(9, "Adopted vs Modified Gaps", 50000, 62000, 50000, 38000),
+    ], sources=((EXE, EXE_CAP), (CITY, CITY_CAP)), size=(1300, 830))
 
 
-EXEC_SHEETS = ["Agency Changes", "Category Changes", "Adopted vs Modified Gaps"]
+EXEC_SHEETS = ["Budget Size and Growth", "Change After Adoption", "Agency Changes", "Category Changes",
+               "Growth by Year", "Adopted vs Modified Gaps"]
 SHEET_NAMES = ["KPIs", "Budget Trend", "Largest Agencies", "Service Area Heatmap",
                "Agency Growth", "Mid-Year Changes", "Budget Cycle"]
 DASHBOARD_SHEETS = {
@@ -453,17 +546,20 @@ def dashboard_window(name: str, sheets: list[str], maximized: bool) -> str:
             f"<viewpoints>{views}</viewpoints><active id='-1' /></window>")
 
 
-def build_twb(last_year: int, exec_years: dict[str, int] | None = None) -> str:
-    """exec_years (question id -> fiscal year) adds the Executive Summary page when given."""
+def build_twb(last_year: int, summary: dict | None = None) -> str:
+    """summary (city rows, answers by question, refreshed, published) adds the Executive Summary as the first page."""
     ann_colors = measure_names_color_map(ANN, {"Calculation_adopted_b": BLUE, "Calculation_modified_b": ORANGE})
     sheets, dashboards, exec_source = build_worksheets(), build_dashboards(last_year), ""
     sheet_names, dashboard_sheets = list(SHEET_NAMES), dict(DASHBOARD_SHEETS)
-    if exec_years:
-        sheets += build_exec_worksheets(exec_years)
-        dashboards.append(build_exec_dashboard())
-        exec_source = "\n" + datasource(EXE, EXE_CAP, "rpt_executive_summary.csv", EXEC_COLS)
+    if summary:
+        city, answers = summary["city"], summary["answers"]
+        CALCS[CITY] = city_calcs(last_year, max(int(r["fiscal_year"]) for r in city if r["modified_amount"]))
+        sheets += build_exec_worksheets(city, answers)
+        dashboards.insert(0, build_exec_dashboard(last_year, summary["refreshed"], summary["published"]))
+        exec_source = ("\n" + datasource(EXE, EXE_CAP, "rpt_executive_summary.csv", EXEC_COLS)
+                       + "\n" + datasource(CITY, CITY_CAP, "rpt_city_budget_annual.csv", CITY_COLS))
         sheet_names += EXEC_SHEETS
-        dashboard_sheets["Executive Summary"] = EXEC_SHEETS
+        dashboard_sheets = {"Executive Summary": EXEC_SHEETS, **dashboard_sheets}
     windows = "\n".join(worksheet_window(n) for n in sheet_names)
     windows += "\n" + "\n".join(dashboard_window(d, s, i == 0) for i, (d, s) in enumerate(dashboard_sheets.items()))
     return f"""<?xml version='1.0' encoding='utf-8' ?>
@@ -489,23 +585,41 @@ def build_twb(last_year: int, exec_years: dict[str, int] | None = None) -> str:
 """
 
 
+def last_refresh() -> date | None:
+    """New York date of the last refresh that updated the data. Failed runs and no-change checks do not count."""
+    if not RUN_LOG.exists():
+        return None
+    done = [r["finished_at"] for r in read_csv(RUN_LOG) if r["status"] == "updated"]
+    return datetime.fromisoformat(done[-1]).astimezone(ZoneInfo("America/New_York")).date() if done else None
+
+
+def read_csv(path: Path) -> list[dict]:
+    with path.open(newline="") as f:
+        return list(csv.DictReader(f))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--marts", type=Path, default=MARTS, help="folder with the CSV tables")
     p.add_argument("--out", type=Path, default=OUT, help="workbook to write")
+    p.add_argument("--refreshed", type=date.fromisoformat,
+                   help="refresh date to show, YYYY-MM-DD (default: the last successful one in pipeline/run_log.csv)")
     args = p.parse_args()
 
     tables = [("tableau_budget_annual", ANNUAL_COLS), ("tableau_budget_cycle", CYCLE_COLS)]
-    exec_years = None
-    exec_csv = args.marts / "rpt_executive_summary.csv"
-    if exec_csv.exists():
-        with exec_csv.open(newline="") as f:
-            exec_years = {row["question_id"]: int(row["fiscal_year"]) for row in csv.DictReader(f)}
-        tables.append(("rpt_executive_summary", EXEC_COLS))
+    summary = None
+    if (args.marts / "rpt_executive_summary.csv").exists():
+        answers: dict[str, list[dict]] = {}
+        for row in read_csv(args.marts / "rpt_executive_summary.csv"):
+            answers.setdefault(row["question_id"], []).append(row)
+        summary = {"answers": answers, "refreshed": args.refreshed or last_refresh(),
+                   "city": sorted(read_csv(args.marts / "rpt_city_budget_annual.csv"), key=lambda r: int(r["fiscal_year"])),
+                   "published": date.fromisoformat(max(
+                       r["publication_date"] for r in read_csv(args.marts / "tableau_budget_cycle.csv")))}
+        tables += [("rpt_executive_summary", EXEC_COLS), ("rpt_city_budget_annual", CITY_COLS)]
 
-    with (args.marts / "tableau_budget_annual.csv").open(newline="") as f:
-        last_year = max(int(row["fiscal_year"]) for row in csv.DictReader(f))
-    twb = build_twb(last_year, exec_years)
+    last_year = max(int(row["fiscal_year"]) for row in read_csv(args.marts / "tableau_budget_annual.csv"))
+    twb = build_twb(last_year, summary)
     with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(args.out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(TWB_NAME, twb)
         for stem, cols in tables:

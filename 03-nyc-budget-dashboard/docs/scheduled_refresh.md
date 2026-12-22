@@ -32,6 +32,9 @@ the run's page in GitHub Actions, and the dbt logs are kept there for 30 days.
 | `validated` | A validate-only run passed. Nothing was published |
 | `failed` | Stopped at the stage in `failed_stage` |
 
+The Executive Summary page shows the New York date of the last `updated` run as **Data refreshed**. `no_change` and `failed`
+runs do not move it.
+
 A run that dies before the refresh starts (a failed install, say) has no row; see the Actions page for those.
 
 ## Setup (once)
