@@ -10,3 +10,13 @@ data/*.duckdb.wal
 hyperd*.log
 # Tableau lock/recovery files
 .~*.twbr
+
+# Credentials
+.env
+# dbt build output
+dbt_project/target/
+dbt_project/logs/
+dbt_project/.user.yml
+data/fixture/
+# Identical to the copies in data/marts/, so only the rpt_ exports are committed
+tableau/exports/tableau_*.csv

@@ -1,0 +1,41 @@
+version: 2
+models:
+  - name: dim_publication
+    description: One row per publication, with its fiscal year and budget stage.
+    data_tests:
+      - unique_grain:
+          name: check_3_one_publication_per_year_and_stage
+          arguments: {columns: [fiscal_year, budget_stage]}
+          config: {tags: [baseline_check]}
+    columns:
+      - {name: publication_date, description: Primary key., data_tests: [unique, not_null]}
+      - name: budget_stage
+        description: Preliminary, Executive or Adopted.
+        data_tests:
+          - accepted_values: {arguments: {values: [Preliminary, Executive, Adopted]}}
+      - {name: is_latest_for_fy, description: True for the last publication of its fiscal year.}
+  - name: dim_fiscal_year
+    description: One row per fiscal year. FY N runs July 1 of N-1 to June 30 of N.
+    columns:
+      - {name: fiscal_year, description: Primary key., data_tests: [unique, not_null]}
+      - {name: fy_label, description: "Display label, such as FY27."}
+  - name: dim_agency
+    description: One row per agency, with its most recent name.
+    columns:
+      - {name: agency_number, description: Primary key., data_tests: [unique, not_null]}
+      - {name: agency_short_name, description: Display name., data_tests: [unique, not_null]}
+      - {name: service_area, description: This project's grouping of agencies., data_tests: [not_null]}
+  - name: dim_unit_of_appropriation
+    description: One row per unit of appropriation, the level at which the Council appropriates money.
+    columns:
+      - {name: ua_key, description: Primary key., data_tests: [unique, not_null]}
+      - name: agency_number
+        description: Foreign key to dim_agency.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_agency'), field: agency_number}}
+      - {name: ps_otps, description: Personal Services or Other Than Personal Services.}
+  - name: dim_object_class
+    description: One row per expenditure category, including UNSPECIFIED (NA).
+    columns:
+      - {name: object_class_number, description: Primary key., data_tests: [unique, not_null]}
+      - {name: object_class_name, description: Category name., data_tests: [not_null]}

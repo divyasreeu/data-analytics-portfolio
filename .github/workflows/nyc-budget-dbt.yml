@@ -1,0 +1,25 @@
+name: NYC budget dbt checks
+# Builds every model and runs every test on DuckDB, using test data derived from the committed
+# marts, then checks the output against those marts. Needs no secrets and never touches Databricks.
+on:
+  push:
+    paths: ["03-nyc-budget-dashboard/**", ".github/workflows/nyc-budget-dbt.yml"]
+  pull_request:
+    paths: ["03-nyc-budget-dashboard/**", ".github/workflows/nyc-budget-dbt.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 03-nyc-budget-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 03-nyc-budget-dashboard/requirements*.txt
+      - run: make setup
+      - run: make test-local

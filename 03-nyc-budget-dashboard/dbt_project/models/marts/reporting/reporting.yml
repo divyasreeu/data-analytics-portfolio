@@ -1,0 +1,65 @@
+version: 2
+models:
+  - name: rpt_city_budget_annual
+    description: City-wide annual metrics, net of intra-city. Percentages are fractions (0.05 = 5%).
+    columns:
+      - {name: fiscal_year, description: Primary key., data_tests: [unique, not_null]}
+      - {name: adopted_amount, description: Originally approved budget., data_tests: [not_null]}
+      - {name: modified_amount, description: Budget after in-year changes. NULL until published.}
+      - {name: budget_variance_amount, description: Modified minus adopted.}
+      - {name: budget_variance_pct, description: "Variance / adopted. NULL when adopted is 0."}
+      - {name: prior_year_adopted_amount, description: Adopted budget one fiscal year earlier.}
+      - {name: adopted_change_amount, description: Adopted minus prior-year adopted.}
+      - {name: adopted_yoy_growth_pct, description: "Change / prior-year adopted. NULL when the prior year is 0 or missing."}
+      - {name: personal_services_share, description: Personal services / adopted.}
+      - {name: adopted_positions, description: Budgeted headcount at adoption.}
+  - name: rpt_agency_budget_annual
+    description: Annual metrics by agency, net of intra-city. Percentages are fractions (0.05 = 5%).
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [fiscal_year, agency_number]}
+    columns:
+      - {name: fiscal_year, description: Fiscal year., data_tests: [not_null]}
+      - {name: agency_number, description: Breakdown key., data_tests: [not_null]}
+      - {name: adopted_amount, description: Originally approved budget., data_tests: [not_null]}
+      - {name: modified_amount, description: Budget after in-year changes. NULL until published.}
+      - {name: budget_variance_amount, description: Modified minus adopted.}
+      - {name: budget_variance_pct, description: "Variance / adopted. NULL when adopted is 0."}
+      - {name: prior_year_adopted_amount, description: Adopted budget one fiscal year earlier.}
+      - {name: adopted_change_amount, description: Adopted minus prior-year adopted.}
+      - {name: adopted_yoy_growth_pct, description: "Change / prior-year adopted. NULL when the prior year is 0 or missing."}
+      - {name: share_of_city_budget, description: "Adopted / city-wide adopted. Sums to 1 each year."}
+      - {name: contribution_to_city_growth, description: "Change / city-wide change. Sums to 1 each year; negative when moving against the city."}
+  - name: rpt_category_budget_annual
+    description: Annual metrics by expenditure category (object class), net of intra-city. Percentages are fractions (0.05 = 5%).
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [fiscal_year, object_class_number]}
+    columns:
+      - {name: fiscal_year, description: Fiscal year., data_tests: [not_null]}
+      - {name: object_class_number, description: Breakdown key., data_tests: [not_null]}
+      - {name: adopted_amount, description: Originally approved budget., data_tests: [not_null]}
+      - {name: modified_amount, description: Budget after in-year changes. NULL until published.}
+      - {name: budget_variance_amount, description: Modified minus adopted.}
+      - {name: budget_variance_pct, description: "Variance / adopted. NULL when adopted is 0."}
+      - {name: prior_year_adopted_amount, description: Adopted budget one fiscal year earlier.}
+      - {name: adopted_change_amount, description: Adopted minus prior-year adopted.}
+      - {name: adopted_yoy_growth_pct, description: "Change / prior-year adopted. NULL when the prior year is 0 or missing."}
+      - {name: share_of_city_budget, description: "Adopted / city-wide adopted. Sums to 1 each year."}
+      - {name: contribution_to_city_growth, description: "Change / city-wide change. Sums to 1 each year; negative when moving against the city."}
+  - name: rpt_executive_summary
+    description: Top 10 answers to each executive question, ranked by absolute dollar change.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [question_id, item_rank]}
+    columns:
+      - name: question_id
+        description: Which question the row answers.
+        data_tests:
+          - accepted_values: {arguments: {values: [agency_change, category_change, midyear_variance]}}
+      - {name: change_amount, description: "Dollar change; year over year, or modified minus adopted for midyear_variance."}
+      - {name: change_pct, description: Change as a fraction of its starting amount.}
+  - name: tableau_budget_annual
+    description: Star schema flattened for Tableau. Net of intra-city.
+  - name: tableau_budget_cycle
+    description: Budget by stage and agency for Tableau. Net of intra-city.

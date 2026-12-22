@@ -18,6 +18,33 @@ flowchart LR
     G -->|05_tableau.sql<br/>build_workbook.py| H[Tableau dashboard<br/>.twbx with Hyper extracts]
 ```
 
+## dbt and Databricks version
+
+The same star schema is also built with dbt Core, on Databricks or on local DuckDB: bronze, silver and gold layers,
+16 models, 70 automated tests, and one shared definition for every metric. Nothing is exported to Tableau unless all
+nine tables match the original pipeline row for row.
+
+![dbt lineage](docs/screenshots/dbt_lineage.png)
+
+```bash
+make setup                    # install (needs Python 3.11 or newer)
+make test-local               # try it: no account, no download
+make all TARGET=databricks    # full run on Databricks (see docs/databricks_setup.md)
+```
+
+- [Architecture and design decisions](docs/architecture.md)
+- [Data quality: the nine original checks, what was added, what it found](docs/data_quality.md)
+- [Data dictionary](docs/data_dictionary.md)
+- [Databricks setup](docs/databricks_setup.md)
+
+### What changed in the latest budget
+
+- **Three agencies drove most of the growth.** The FY27 adopted budget is $10.3B larger than FY26. Education (+$3.5B),
+  Social Services (+$3.0B) and Debt Service (+$2.5B) account for 87% of that. Pension contributions fell $1.7B.
+- **Social services and contracts were the largest category increases** (+$2.8B and +$2.7B), then debt service transfers (+$2.5B).
+- **FY26 grew 9.4% after adoption.** The largest increases were Social Services (+$2.7B), Education (+$2.6B) and
+  Debt Service (+$1.6B). Children's Services had the largest percentage increase of the ten biggest movers (+40%).
+
 ## Tableau dashboard
 
 ![Overview dashboard](images/tableau_overview.png)
@@ -41,7 +68,9 @@ into Tableau extracts with the official Tableau Hyper API. After a data refresh,
 ![City-wide budget trend and growth by agency](images/nyc_budget_overview.png)
 
 All dollar figures are net of intra-city transfers. They match the City's published
-adopted budget totals (FY2025 $112.4B, FY2026 $115.9B).
+adopted budget totals (FY2025 $112.4B, FY2026 $115.9B). FY2027 line items total $126.2B, against an official
+$125.8B: the City also books a $400M city-wide adjustment that is not in this dataset
+([details](docs/data_quality.md#what-the-migration-found)).
 
 - **The adopted budget grew from $82.1B (FY17) to $126.2B (FY27)**, about 4.4% a year.
   The only decline was FY21, when the pandemic budget fell 4.9% to $88.2B.
@@ -64,7 +93,8 @@ Regenerate the chart with `python -m etl.charts`.
 
 ## Running it
 
-Requires Python 3.10+.
+Requires Python 3.11 or newer. If `python3 --version` shows something older, use a newer one by name
+in the first command, for example `python3.14`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -156,6 +186,10 @@ etl/extract.py         Socrata API client: incremental by publication, paging, r
 etl/pipeline.py        Orchestrates extract → load → transform → checks → export
 etl/analyze.py         Runs sql/analysis.sql
 etl/charts.py          Renders images/nyc_budget_overview.png from the marts
+dbt_project/           dbt models, tests, macros and seeds (Databricks or DuckDB)
+etl/load_raw.py        Loads raw publications into the bronze layer
+etl/publish.py         Compares dbt output with the original pipeline, then exports for Tableau
+etl/fixture.py         Small test dataset for CI
 sql/01_staging.sql     Type casting, code normalization
 sql/02_dimensions.sql  Agency, fiscal year, publication, unit of appropriation, object class
 sql/03_facts.sql       Annual and budget-cycle facts

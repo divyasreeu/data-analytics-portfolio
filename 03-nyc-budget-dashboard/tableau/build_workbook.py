@@ -6,9 +6,15 @@ Writes a packaged workbook with its data inside as two Tableau extracts (.hyper 
 built with the official Tableau Hyper API), so it opens anywhere in Tableau Public or
 Desktop with no setup. Tableau Public only accepts extract-based workbooks.
 Rerun after the ETL to refresh the data.
+
+To build from the dbt tables instead, with an added Executive Summary page:
+
+    python tableau/build_workbook.py --marts tableau/exports --out tableau/NYC_Budget_Dashboard_dbt.twbx
 """
 from __future__ import annotations
 
+import argparse
+import csv
 import tempfile
 import zipfile
 from html import escape
@@ -25,7 +31,7 @@ TWB_NAME = "NYC_Budget_Dashboard.twb"
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK_2 = "#191919", "#666666"
 
-ANN, CYC = "federated.annual", "federated.cycle"
+ANN, CYC, EXE = "federated.annual", "federated.cycle", "federated.exec"
 
 
 def e(s: str) -> str:
@@ -44,6 +50,11 @@ CYCLE_COLS = [
     ("fiscal_year", "integer"), ("fy_label", "string"), ("budget_stage", "string"),
     ("budget_stage_order", "integer"), ("publication_date", "date"), ("agency", "string"),
     ("service_area", "string"), ("plan_amount", "real"), ("plan_positions", "real"),
+]
+
+EXEC_COLS = [
+    ("question_id", "string"), ("question", "string"), ("fiscal_year", "integer"), ("item_rank", "integer"),
+    ("item", "string"), ("change_amount", "real"), ("change_pct", "real"), ("contribution_to_city_growth", "real"),
 ]
 
 FMT_B = 'c"$"#,##0.0"B";-"$"#,##0.0"B"'
@@ -75,6 +86,9 @@ CALCS = {
             "(SUM(IF [budget_stage] = 'Adopted' THEN [plan_amount] END)"
             " - SUM(IF [budget_stage] = 'Preliminary' THEN [plan_amount] END)) / 1000000000",
             FMT_B, "real", "measure"),
+    },
+    EXE: {
+        "Calculation_change_b": ("Change ($B)", "SUM([change_amount]) / 1000000000", FMT_B, "real", "measure"),
     },
 }
 
@@ -145,7 +159,7 @@ def measure_names_color_map(ds: str, mapping: dict[str, str]) -> str:
 CAPTIONS = {"fy_label": "Fiscal Year", "agency": "Agency", "service_area": "Service Area",
             "budget_stage": "Budget Stage", "agency_name": "Agency (full name)",
             "unit_of_appropriation": "Unit of Appropriation", "ps_otps": "PS / OTPS",
-            "object_class": "Object Class"}
+            "object_class": "Object Class", "item": "Item", "question_id": "Question"}
 
 
 def caption_attr(col: str) -> str:
@@ -243,7 +257,7 @@ def worksheet(name: str, title: str, ds: str, ds_caption: str, dependencies: str
 </worksheet>"""
 
 
-ANN_CAP, CYC_CAP = "Budget by Agency (annual)", "Budget Cycle"
+ANN_CAP, CYC_CAP, EXE_CAP = "Budget by Agency (annual)", "Budget Cycle", "Executive Summary"
 
 
 def build_worksheets() -> list[str]:
@@ -322,6 +336,29 @@ def build_worksheets() -> list[str]:
     return sheets
 
 
+def build_exec_worksheets(years: dict[str, int]) -> list[str]:
+    """One bar chart per executive question. Rankings are computed in dbt (rpt_executive_summary)."""
+    x = f"[{EXE}]"
+    fy, mod = years["agency_change"], years["midyear_variance"]
+    specs = [
+        ("Agency Changes", "agency_change", BLUE, f"Which agencies changed most? (FY{fy} vs. FY{fy - 1} adopted, $B)"),
+        ("Category Changes", "category_change", BLUE,
+         f"Which expenditure categories drove growth? (FY{fy} vs. FY{fy - 1} adopted, $B)"),
+        ("Adopted vs Modified Gaps", "midyear_variance", ORANGE,
+         f"Where did the modified budget differ most from adopted? (FY{mod}, $B)"),
+    ]
+    return [worksheet(
+        name, title, EXE, EXE_CAP,
+        deps(EXE, dims=["item", "question_id"], calcs=["Calculation_change_b"]),
+        rows=f"{x}.[none:item:nk]", cols=f"{x}.[usr:Calculation_change_b:qk]", mark="Bar",
+        filters=(f"<filter class='categorical' column='{x}.[none:question_id:nk]'>"
+                 f"<groupfilter function='member' level='[none:question_id:nk]' member='&quot;{qid}&quot;' /></filter>"),
+        slices=[f"{x}.[none:question_id:nk]"],
+        sorts=(f"<sort class='computed' column='{x}.[none:item:nk]' direction='DESC' "
+               f"using='{x}.[usr:Calculation_change_b:qk]' />"),
+        mark_color=color, labels=True) for name, qid, color, title in specs]
+
+
 # ---------------------------------------------------------------- dashboards
 def zone_sheet(zid: int, name: str, x: int, y: int, w: int, h: int, title: bool = True) -> str:
     return (f"<zone h='{h}' id='{zid}' name='{e(name)}' show-title='{str(title).lower()}' "
@@ -339,13 +376,13 @@ def zone_text(zid: int, text: str, sub: str, x: int, y: int, w: int, h: int) -> 
             f"<run fontcolor='{INK_2}' fontsize='10'>{e(sub)}</run></formatted-text></zone>")
 
 
-def dashboard(name: str, zones: list[str]) -> str:
+def dashboard(name: str, zones: list[str], sources=((ANN, ANN_CAP), (CYC, CYC_CAP))) -> str:
+    source_xml = "\n".join(f"    <datasource caption='{e(cap)}' name='{ds}' />" for ds, cap in sources)
     return f"""
 <dashboard name='{e(name)}'>
   <style />
   <datasources>
-    <datasource caption='{e(ANN_CAP)}' name='{ANN}' />
-    <datasource caption='{e(CYC_CAP)}' name='{CYC}' />
+{source_xml}
   </datasources>
   <zones>
     <zone h='100000' id='1' type='layout-basic' w='100000' x='0' y='0'>
@@ -377,6 +414,16 @@ def build_dashboards() -> list[str]:
     return [overview, growth]
 
 
+def build_exec_dashboard() -> str:
+    return dashboard("Executive Summary", [
+        zone_text(2, "What changed, and where", SOURCE, 0, 0, 100000, 10000),
+        zone_sheet(3, "Agency Changes", 0, 10000, 50000, 45000),
+        zone_sheet(4, "Category Changes", 50000, 10000, 50000, 45000),
+        zone_sheet(5, "Adopted vs Modified Gaps", 0, 55000, 100000, 45000),
+    ], sources=((EXE, EXE_CAP),))
+
+
+EXEC_SHEETS = ["Agency Changes", "Category Changes", "Adopted vs Modified Gaps"]
 SHEET_NAMES = ["KPIs", "Budget Trend", "Largest Agencies", "Service Area Heatmap",
                "Agency Growth", "Mid-Year Changes", "Budget Cycle"]
 DASHBOARD_SHEETS = {
@@ -406,10 +453,19 @@ def dashboard_window(name: str, sheets: list[str], maximized: bool) -> str:
             f"<viewpoints>{views}</viewpoints><active id='-1' /></window>")
 
 
-def build_twb() -> str:
+def build_twb(exec_years: dict[str, int] | None = None) -> str:
+    """exec_years (question id -> fiscal year) adds the Executive Summary page when given."""
     ann_colors = measure_names_color_map(ANN, {"Calculation_adopted_b": BLUE, "Calculation_modified_b": ORANGE})
-    windows = "\n".join(worksheet_window(n) for n in SHEET_NAMES)
-    windows += "\n" + "\n".join(dashboard_window(d, s, i == 0) for i, (d, s) in enumerate(DASHBOARD_SHEETS.items()))
+    sheets, dashboards, exec_source = build_worksheets(), build_dashboards(), ""
+    sheet_names, dashboard_sheets = list(SHEET_NAMES), dict(DASHBOARD_SHEETS)
+    if exec_years:
+        sheets += build_exec_worksheets(exec_years)
+        dashboards.append(build_exec_dashboard())
+        exec_source = "\n" + datasource(EXE, EXE_CAP, "rpt_executive_summary.csv", EXEC_COLS)
+        sheet_names += EXEC_SHEETS
+        dashboard_sheets["Executive Summary"] = EXEC_SHEETS
+    windows = "\n".join(worksheet_window(n) for n in sheet_names)
+    windows += "\n" + "\n".join(dashboard_window(d, s, i == 0) for i, (d, s) in enumerate(dashboard_sheets.items()))
     return f"""<?xml version='1.0' encoding='utf-8' ?>
 <workbook original-version='18.1' source-build='2026.1.2' source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
@@ -418,13 +474,13 @@ def build_twb() -> str:
   </preferences>
   <datasources>
 {datasource(ANN, ANN_CAP, "tableau_budget_annual.csv", ANNUAL_COLS, ann_colors)}
-{datasource(CYC, CYC_CAP, "tableau_budget_cycle.csv", CYCLE_COLS)}
+{datasource(CYC, CYC_CAP, "tableau_budget_cycle.csv", CYCLE_COLS)}{exec_source}
   </datasources>
   <worksheets>
-{''.join(build_worksheets())}
+{''.join(sheets)}
   </worksheets>
   <dashboards>
-{''.join(build_dashboards())}
+{''.join(dashboards)}
   </dashboards>
   <windows source-height='30'>
 {windows}
@@ -434,15 +490,28 @@ def build_twb() -> str:
 
 
 def main() -> None:
-    twb = build_twb()
-    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--marts", type=Path, default=MARTS, help="folder with the CSV tables")
+    p.add_argument("--out", type=Path, default=OUT, help="workbook to write")
+    args = p.parse_args()
+
+    tables = [("tableau_budget_annual", ANNUAL_COLS), ("tableau_budget_cycle", CYCLE_COLS)]
+    exec_years = None
+    exec_csv = args.marts / "rpt_executive_summary.csv"
+    if exec_csv.exists():
+        with exec_csv.open(newline="") as f:
+            exec_years = {row["question_id"]: int(row["fiscal_year"]) for row in csv.DictReader(f)}
+        tables.append(("rpt_executive_summary", EXEC_COLS))
+
+    twb = build_twb(exec_years)
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(args.out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(TWB_NAME, twb)
-        for stem, cols in (("tableau_budget_annual", ANNUAL_COLS), ("tableau_budget_cycle", CYCLE_COLS)):
+        for stem, cols in tables:
             hyper_path = Path(tmp) / f"{stem}.hyper"
-            n = make_hyper(MARTS / f"{stem}.csv", cols, hyper_path)
+            n = make_hyper((args.marts / f"{stem}.csv").resolve(), cols, hyper_path)
             z.write(hyper_path, f"Data/{stem}.hyper")
             print(f"  {stem}.hyper: {n} rows")
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":
