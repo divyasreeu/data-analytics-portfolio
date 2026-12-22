@@ -7,7 +7,8 @@
 
 | Stage | What happens | If it fails |
 |---|---|---|
-| check | Asks the API for each publication's update time, row count and dollar totals, and compares them with `pipeline/source_state.json`. **No change: the run ends here** and Databricks is never contacted | Nothing else runs |
+| check | Asks the API for each publication's update time, row count and dollar totals, and compares them with `pipeline/source_state.json`. **No change: only the next stage runs** | Nothing else runs |
+| keepalive | Only when nothing changed: counts the rows of one Databricks table, then the run ends. This keeps the access token in use and shows if it, or the tables, have stopped working | The run is marked failed. Tableau files stay as they were |
 | download | Downloads the source files to the GitHub runner | Nothing else runs |
 | baseline | Rebuilds `data/marts/` with the original pipeline and its nine checks | Nothing is committed |
 | validate | Builds and tests the whole dbt project on DuckDB, then compares nine tables with the baseline | Databricks is never contacted |
@@ -27,7 +28,7 @@ the run's page in GitHub Actions, and the dbt logs are kept there for 30 days.
 
 | Status | Meaning |
 |---|---|
-| `no_change` | The source is the same as last time |
+| `no_change` | The source is the same as last time, and Databricks answered the weekly query |
 | `updated` | New data passed every check and the Tableau files were rebuilt |
 | `validated` | A validate-only run passed. Nothing was published |
 | `failed` | Stopped at the stage in `failed_stage` |
@@ -75,10 +76,11 @@ April and June), so this is rarely needed.
 | Limit | How the design handles it |
 |---|---|
 | Free Edition has [one 2X-Small SQL warehouse](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations) | One job at a time, two dbt threads |
-| Going over the quota stops compute for the rest of the day, or in extreme cases the month | Databricks is used only when the data changed. Downloading and first tests run on GitHub |
+| Going over the quota stops compute for the rest of the day, or in extreme cases the month | The full load and build run only when the data changed; other weeks run one small query. Downloading and first tests run on GitHub |
 | Outbound internet is restricted | GitHub downloads the data and uploads it to Databricks |
 | No account console | Uses a personal access token instead of a service principal |
-| Accounts unused for a long time may be deleted | Weeks without changes do not count as use. Run `force` now and then; everything can be rebuilt from the source |
+| Access tokens [unused for 90 days are cancelled](https://docs.databricks.com/aws/en/dev-tools/auth/pat) | The weekly query uses the token. It still ends on its own expiry date: create a new one before then and update the `DATABRICKS_TOKEN` secret |
+| Accounts unused for a long time may be deleted | The weekly query should count as use. If not, everything can be rebuilt from the source with `force` |
 | GitHub [turns off schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) in public repositories after 60 days without activity, and can delay or skip runs when busy | The weekly log commit should count as activity. A skipped week is picked up by the next run |
 
 Databricks does not publish the quota as a number. Check `databricks_seconds` in the run log to see what a run really uses.

@@ -28,6 +28,12 @@ class RefreshTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         refresh.STATE.write_text(json.dumps(OLD))
+        self.connect = mock.MagicMock()  # stands in for Databricks
+        self.cursor = self.connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+        self.cursor.fetchone.return_value = (100,)
+        patch = mock.patch.object(refresh, "connect", self.connect)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def fake_run(self, *cmd, **_):
         line = " ".join(map(str, cmd))
@@ -51,9 +57,24 @@ class RefreshTest(unittest.TestCase):
     def state(self):
         return json.loads(refresh.STATE.read_text())
 
-    def test_no_change_does_nothing(self):
-        self.assertEqual(self.go(OLD)["status"], "no_change")
+    def test_no_change_only_runs_one_small_query(self):
+        record = self.go(OLD)
+        self.assertEqual((record["status"], record["failed_stage"]), ("no_change", ""))
+        self.assertIn("databricks_seconds", record)
         self.assertEqual(self.commands, [])
+        self.cursor.execute.assert_called_once()
+
+    def test_no_change_on_duckdb_never_contacts_databricks(self):
+        self.assertEqual(self.go(OLD, target="duckdb")["status"], "no_change")
+        self.connect.assert_not_called()
+
+    def test_expired_token_or_empty_tables_are_reported(self):
+        self.cursor.fetchone.return_value = (0,)
+        self.assertEqual(self.go(OLD)["failed_stage"], "keepalive")
+        self.connect.side_effect = SystemExit("invalid token")
+        record = self.go(OLD)
+        self.assertEqual((record["status"], record["failed_stage"]), ("failed", "keepalive"))
+        self.assertEqual(self.state(), OLD)
 
     def test_new_publication_is_loaded_and_remembered(self):
         new = {**OLD, "20270115": PUB}

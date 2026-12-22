@@ -7,6 +7,7 @@
 Stages, each of which must succeed before the next one starts:
 
     check      ask the API what it holds now and compare with pipeline/source_state.json
+    keepalive  only when nothing changed: run one small Databricks query, then stop
     download   fetch the source files
     baseline   rebuild data/marts with the original pipeline and its nine checks
     validate   build and test the dbt project on DuckDB, then compare it with the baseline
@@ -14,7 +15,7 @@ Stages, each of which must succeed before the next one starts:
     build      build and test the dbt project on Databricks
     publish    compare Databricks with the baseline, then write the Tableau files
 
-So Databricks only ever receives data that has already passed every test. Each run adds a row to
+Databricks only ever receives data that has already passed every test. Each run adds a row to
 pipeline/run_log.csv, whatever its outcome. A failed run leaves source_state.json alone, so the
 next run tries the same change again.
 """
@@ -31,7 +32,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from etl.extract import _session, source_state
-from etl.warehouse import ROOT, TARGETS, _env
+from etl.warehouse import ROOT, TARGETS, _env, connect
 
 STATE = ROOT / "pipeline" / "source_state.json"
 RUN_LOG = ROOT / "pipeline" / "run_log.csv"
@@ -84,6 +85,21 @@ def dbt_build_with_retry(target: str, record: dict) -> None:
         dbt_build(target, record)
 
 
+def keep_databricks_alive(target: str, record: dict) -> None:
+    """Run one small query. Databricks cancels access tokens that go unused for 90 days, and budget updates
+    can be further apart than that. It also shows within a week if the token or the tables are gone."""
+    started = time.monotonic()
+    try:
+        with connect(target) as con, con.cursor() as cur:
+            cur.execute("SELECT count(*) FROM gold.fact_budget_annual")
+            rows = cur.fetchone()[0]
+    finally:
+        record["databricks_seconds"] = round(time.monotonic() - started)
+    if not rows:
+        raise SystemExit("gold.fact_budget_annual is empty in Databricks. Run the refresh with --force to rebuild it.")
+    print(f"Databricks answered: gold.fact_budget_annual has {rows} rows")
+
+
 def refresh(args: argparse.Namespace, record: dict) -> None:
     """Run the stages, filling in record as it goes. Raises if any stage fails."""
     def stage(name: str) -> None:
@@ -102,6 +118,9 @@ def refresh(args: argparse.Namespace, record: dict) -> None:
     record["changed_publications"] = " ".join(changed) if old else "all (first run)"
     print(f"{len(new)} publications, {record['source_rows']} rows. New or changed: {changed or 'none'}")
     if not changed and not args.force and not args.validate_only:
+        if args.target != "duckdb":
+            stage("keepalive")
+            keep_databricks_alive(args.target, record)
         record.update(status="no_change", failed_stage="")
         return
 
