@@ -1,2 +1,3 @@
 started_at,finished_at,trigger,target,status,failed_stage,source_updated_at,publications,source_rows,changed_publications,tests_passed,tests_warned,tests_failed,tables_matched,databricks_seconds,run_url
 2026-12-22T20:56:14Z,2026-12-22T20:59:03Z,workflow_dispatch,duckdb,validated,,2026-07-08T13:56:48.501Z,32,1137678,all (first run),69,1,0,9,,https://github.com/divyasreeu/data-analytics-portfolio/actions/runs/51167600319
+2026-12-22T21:18:25Z,2026-12-22T21:23:15Z,workflow_dispatch,databricks_token,failed,build,2026-07-08T13:56:48.501Z,32,1137678,all (first run),67,1,0,,156,https://github.com/divyasreeu/data-analytics-portfolio/actions/runs/51172271227
