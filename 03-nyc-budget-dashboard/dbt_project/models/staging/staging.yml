@@ -1,0 +1,22 @@
+version: 2
+models:
+  - name: stg_expense_budget
+    description: >
+      Cleaned budget lines, one row per line per publication. In a publication for fiscal year N,
+      financial_plan_amount describes FY N, but adopted_budget_amount and
+      current_modified_budget_amount describe FY N-1.
+    columns:
+      - {name: publication_date, description: Date of the snapshot., data_tests: [{not_null: {config: {tags: [baseline_check]}}}]}
+      - {name: fiscal_year, description: Fiscal year the publication covers., data_tests: [{not_null: {config: {tags: [baseline_check]}}}]}
+      - {name: agency_number, description: Three-character agency code., data_tests: [{not_null: {config: {tags: [baseline_check]}}}]}
+      - {name: ua_number, description: Unit of appropriation within the agency., data_tests: [{not_null: {config: {tags: [baseline_check]}}}]}
+      - {name: ua_key, description: Agency number and unit of appropriation joined by a dash.}
+      - {name: object_class_number, description: "Expenditure category code; NA when the City left it blank.", data_tests: [not_null]}
+      - {name: is_intra_city, description: True when one City agency is paying another., data_tests: [not_null]}
+      - name: ps_otps_code
+        description: P = personal services (staff), O = other than personal services.
+        data_tests:
+          - accepted_values: {arguments: {values: ['P', 'O']}}
+      - {name: financial_plan_amount, description: Budget for this fiscal year at this stage.}
+      - {name: adopted_budget_amount, description: Adopted budget for the PRIOR fiscal year.}
+      - {name: current_modified_budget_amount, description: Modified budget for the PRIOR fiscal year.}

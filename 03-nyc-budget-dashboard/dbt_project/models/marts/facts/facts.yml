@@ -1,0 +1,72 @@
+version: 2
+models:
+  - name: fact_budget_annual
+    description: >
+      Adopted and modified budget per fiscal year. Grain: fiscal year x agency x unit of appropriation x
+      object class x PS/OTPS x intra-city flag. Filter out is_intra_city for city-wide totals.
+    data_tests:
+      - unique_grain:
+          name: check_9_no_duplicate_fact_grain
+          arguments: {columns: [fiscal_year, agency_number, ua_key, object_class_number, ps_otps_code, is_intra_city]}
+          config: {tags: [baseline_check]}
+    columns:
+      - name: fiscal_year
+        description: Foreign key to dim_fiscal_year.
+        data_tests:
+          - not_null
+          - relationships:
+              name: check_6_fact_joins_to_fiscal_year
+              arguments: {to: ref('dim_fiscal_year'), field: fiscal_year}
+              config: {tags: [baseline_check]}
+      - name: agency_number
+        description: Foreign key to dim_agency.
+        data_tests:
+          - not_null
+          - relationships:
+              name: check_5a_fact_joins_to_agency
+              arguments: {to: ref('dim_agency'), field: agency_number}
+              config: {tags: [baseline_check]}
+      - name: ua_key
+        description: Foreign key to dim_unit_of_appropriation.
+        data_tests:
+          - not_null
+          - relationships:
+              name: check_5b_fact_joins_to_unit_of_appropriation
+              arguments: {to: ref('dim_unit_of_appropriation'), field: ua_key}
+              config: {tags: [baseline_check]}
+      - name: object_class_number
+        description: Foreign key to dim_object_class.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_object_class'), field: object_class_number}}
+      - {name: is_intra_city, description: True for payments between City agencies., data_tests: [not_null]}
+      - {name: adopted_amount, description: Dollars approved by the City Council in June.}
+      - {name: modified_amount, description: Dollars after changes made during the year. NULL for the newest year.}
+      - {name: adopted_positions, description: Budgeted headcount at adoption.}
+      - {name: modified_positions, description: Budgeted headcount after changes.}
+  - name: fact_budget_cycle
+    description: >
+      Budget plan at each stage of the cycle. Grain: publication x agency x unit of appropriation x
+      PS/OTPS x intra-city flag.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [publication_date, agency_number, ua_key, ps_otps_code, is_intra_city]}
+    columns:
+      - name: publication_date
+        description: Foreign key to dim_publication.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_publication'), field: publication_date}}
+      - name: fiscal_year
+        description: Foreign key to dim_fiscal_year.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_fiscal_year'), field: fiscal_year}}
+      - name: agency_number
+        description: Foreign key to dim_agency.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_agency'), field: agency_number}}
+      - name: ua_key
+        description: Foreign key to dim_unit_of_appropriation.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_unit_of_appropriation'), field: ua_key}}
+      - {name: plan_amount, description: Dollars planned at this stage.}

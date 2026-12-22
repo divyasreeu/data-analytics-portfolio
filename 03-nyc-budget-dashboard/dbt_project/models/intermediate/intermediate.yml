@@ -1,0 +1,6 @@
+version: 2
+models:
+  - name: int_adopted_budget_lines
+    description: Adopted dollars and positions, moved onto the fiscal year they belong to.
+  - name: int_modified_budget_lines
+    description: Modified dollars and positions, moved onto the fiscal year they belong to.

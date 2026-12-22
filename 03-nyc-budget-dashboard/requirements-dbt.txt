@@ -1,0 +1,10 @@
+# dbt pipeline (Databricks or local DuckDB). The original pipeline only needs requirements.txt.
+# Needs Python 3.11 or newer.
+# Stay on dbt Core v1: v2 is now the default install, and these adapters are the v1 ones.
+-r requirements.txt
+dbt-core>=1.12,<2.0
+dbt-databricks>=1.13,<2.0
+dbt-duckdb>=1.12,<2.0
+databricks-sql-connector>=4.0,<5.0
+duckdb>=2.0,<3.0
+pyarrow

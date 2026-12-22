@@ -1,0 +1,21 @@
+version: 2
+sources:
+  - name: bronze
+    schema: bronze
+    description: Raw layer, written by etl/load_raw.py. Never edited by dbt.
+    tables:
+      - name: raw_expense_budget
+        description: >
+          NYC Open Data "Expense Budget" (mwzb-yiwb) exactly as published, all columns as text,
+          plus _source_file and _loaded_at. One row per budget line per publication.
+        columns:
+          - {name: publication_date, description: "Publication date as published (YYYYMMDD text).", data_tests: [not_null]}
+          - {name: _source_file, description: Raw file the row came from.}
+          - {name: _loaded_at, description: UTC time the row was loaded.}
+      - name: ingestion_log
+        description: One row per publication loaded, with the row count the API reported.
+        columns:
+          - {name: publication_date, description: Publication date (YYYYMMDD text)., data_tests: [unique, not_null]}
+          - {name: source_row_count, description: Rows the NYC Open Data API reported for this publication.}
+          - {name: source_file, description: Raw file loaded.}
+          - {name: loaded_at, description: UTC load time.}

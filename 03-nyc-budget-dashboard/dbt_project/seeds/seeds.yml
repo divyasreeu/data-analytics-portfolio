@@ -1,0 +1,13 @@
+version: 2
+seeds:
+  - name: agency_service_area
+    description: Agency short names and service areas. This project's own grouping, not an official City one.
+    columns:
+      - {name: agency_number, data_tests: [unique, not_null]}
+  - name: official_adopted_budget
+    description: >
+      Adopted totals announced by the City, in $ billions, used as an outside check. FY2027 needs a -$400M
+      Prior Year Payable Adjustment that is booked city-wide and is absent from the line-item data
+      (NYC Comptroller, Comments on the FY 2027 Adopted Budget, Table 13).
+    columns:
+      - {name: fiscal_year, data_tests: [unique, not_null]}

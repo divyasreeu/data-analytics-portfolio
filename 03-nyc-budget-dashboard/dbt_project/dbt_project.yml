@@ -1,0 +1,36 @@
+name: nyc_budget
+version: "1.0.0"
+config-version: 2
+require-dbt-version: [">=1.10.0", "<2.0.0"]
+
+profile: nyc_budget
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+clean-targets: ["target", "logs"]
+
+vars:
+  # Label for budget lines the City published without an object class.
+  unspecified_code: "NA"
+
+# bronze = raw (loaded by etl/load_raw.py), silver = cleaned, gold = analytics-ready.
+models:
+  nyc_budget:
+    staging:
+      +schema: silver
+      +materialized: table
+    intermediate:
+      +materialized: ephemeral
+    marts:
+      +schema: gold
+      +materialized: table
+
+seeds:
+  nyc_budget:
+    +schema: silver
+    agency_service_area:
+      +column_types: {agency_number: string, agency_short_name: string, service_area: string}
+    official_adopted_budget:
+      +column_types: {fiscal_year: int, official_adopted_billions: "decimal(9,1)", adjustment_millions: "decimal(9,1)", adjustment_note: string}

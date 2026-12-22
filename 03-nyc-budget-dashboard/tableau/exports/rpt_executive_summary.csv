@@ -1,0 +1,31 @@
+question_id,question,fiscal_year,item_rank,item,change_amount,change_pct,contribution_to_city_growth
+agency_change,Which agencies had the largest budget changes?,2027,1,Education (DOE),3519288969.00,0.1031342418446634,0.340544945344773
+agency_change,Which agencies had the largest budget changes?,2027,2,Social Services (HRA/DSS),3022252642.00,0.25415105249130643,0.29244909123800505
+agency_change,Which agencies had the largest budget changes?,2027,3,Debt Service,2493939321.00,0.5116345498333944,0.24132671037935594
+agency_change,Which agencies had the largest budget changes?,2027,4,Pension Contributions,-1659264974.00,-0.1583467575943754,-0.1605592222919635
+agency_change,Which agencies had the largest budget changes?,2027,5,Homeless Services (DHS),680357445.00,0.1922962334838884,0.06583497148523991
+agency_change,Which agencies had the largest budget changes?,2027,6,Children's Services (ACS),330110006.00,0.10621730770748254,0.03194318367751877
+agency_change,Which agencies had the largest budget changes?,2027,7,Health & Mental Hygiene (DOHMH),327454048.00,0.14059795664931207,0.031686179186010646
+agency_change,Which agencies had the largest budget changes?,2027,8,Youth & Community Dev (DYCD),285554006.00,0.19039200692881433,0.027631710332068207
+agency_change,Which agencies had the largest budget changes?,2027,9,Police (NYPD),281313101.00,0.04533620143722322,0.02722133801704693
+agency_change,Which agencies had the largest budget changes?,2027,10,Miscellaneous,-278721923.00,-0.017948704354790977,-0.026970601979693535
+category_change,Which expenditure categories drove growth?,2027,1,SOCIAL SERVICES,2768356571.00,0.28879123209572105,0.26788076951632617
+category_change,Which expenditure categories drove growth?,2027,2,CONTRACTUAL SERVICES,2670128625.00,0.11009262521932366,0.25837571585447683
+category_change,Which expenditure categories drove growth?,2027,3,TRANSFERS FOR DEBT SERVICE,2455563587.00,0.507004326305889,0.23761327213864536
+category_change,Which expenditure categories drove growth?,2027,4,UNSPECIFIED,1405741419.00,,0.1360269471813977
+category_change,Which expenditure categories drove growth?,2027,5,FULL TIME SALARIED,1394109601.00,0.048156415631246355,0.13490139117847705
+category_change,Which expenditure categories drove growth?,2027,6,FRINGE BENEFITS,-813167219.00,-0.032043018584391576,-0.07868634505145576
+category_change,Which expenditure categories drove growth?,2027,7,FIXED & MISCELLANEOUS CHARGES,136313761.00,0.01828428217627461,0.013190437812407283
+category_change,Which expenditure categories drove growth?,2027,8,ADDITIONAL GROSS PAY,121662004.00,0.029182471574522726,0.011772656598440168
+category_change,Which expenditure categories drove growth?,2027,9,OTHER SERVICES AND CHARGES,114765568.00,0.016032604257863833,0.011105321110680817
+category_change,Which expenditure categories drove growth?,2027,10,UNSALARIED,47700542.00,0.03440106938136686,0.00461575579936586
+midyear_variance,Where did modified differ most from adopted?,2026,1,Social Services (HRA/DSS),2684527635.00,0.22575065843130385,
+midyear_variance,Where did modified differ most from adopted?,2026,2,Education (DOE),2641264003.00,0.07740335131911862,
+midyear_variance,Where did modified differ most from adopted?,2026,3,Debt Service,1608079427.00,0.3298993631487347,
+midyear_variance,Where did modified differ most from adopted?,2026,4,Children's Services (ACS),1232650244.00,0.39662169544370446,
+midyear_variance,Where did modified differ most from adopted?,2026,5,Miscellaneous,-1008689542.00,-0.06495603280954514,
+midyear_variance,Where did modified differ most from adopted?,2026,6,Homeless Services (DHS),920310541.00,0.2601165783815589,
+midyear_variance,Where did modified differ most from adopted?,2026,7,Pension Contributions,-659608125.00,-0.06294763616016368,
+midyear_variance,Where did modified differ most from adopted?,2026,8,Police (NYPD),611954752.00,0.0986221537799549,
+midyear_variance,Where did modified differ most from adopted?,2026,9,Housing Preservation & Dev (HPD),429086331.00,0.26748756571464344,
+midyear_variance,Where did modified differ most from adopted?,2026,10,Sanitation (DSNY),368641817.00,0.18855140912661963,
