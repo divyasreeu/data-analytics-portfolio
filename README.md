@@ -38,21 +38,26 @@ Analyst working in SQL and Python, with a background in security and cloud data.
 ---
 
 ### 3. NYC Expense Budget ETL & Dashboard
-**Tools:** Python, SQL (DuckDB), NYC Open Data API, Tableau (Hyper API), matplotlib  
+**Tools:** Python, SQL, dbt, Databricks, DuckDB, GitHub Actions, NYC Open Data API, Tableau (Hyper API)  
 **Dataset:** 1.1M line items from 32 NYC Expense Budget publications, FY2016 to FY2027 (NYC Open Data)  
 
-An ETL pipeline that pulls the City's expense budget from the NYC Open Data API, loads it into a star schema in DuckDB, and runs 9 data quality checks on every build. City-wide totals match OMB's published adopted budgets (FY2025 $112.4B, FY2026 $115.9B). The output tables feed a two-page Tableau dashboard on spending by agency over time. The workbook is generated from code with the Tableau Hyper API, so it rebuilds whenever the data refreshes.
+A data pipeline that checks NYC Open Data every week and, when the City's budget changes, tests the new data, builds a star schema in Databricks with dbt, and regenerates the Tableau workbook. If any of its 70 automated tests or 9 table comparisons fails, the dashboard files stay as they were. City-wide totals match OMB's published adopted budgets (FY2025 $112.4B, FY2026 $115.9B).
+
+The dashboard opens on an executive summary built around the questions leadership would ask: how fast the budget is growing, what is driving it, and how much it changes after adoption.
+
+📊 **[Open the live dashboard on Tableau Public](https://public.tableau.com/app/profile/divyasree.uppalapati/viz/NYCExpenseBudgetExecutiveSummary/ExecutiveSummary)**
 
 **Key Findings:**
+- FY27 is the largest increase since FY22: up $10.3B (8.9%), with Education, Social Services and Debt Service making up 87% of it
 - The adopted budget grew from $82.1B in FY17 to $126.2B in FY27, about 4.4% a year; the only decline was the pandemic budget in FY21 (-4.9%)
 - Mid-year increases grew after COVID: the modified budget ended 17% above the adopted budget in FY21, compared with about 5% before the pandemic
 - Homeless Services more than tripled, from $1.3B to $4.2B, and Health + Hospitals grew 17.7% a year, the fastest of any large agency
 
-![NYC budget Tableau dashboard](./03-nyc-budget-dashboard/images/tableau_overview.png)
+[![NYC budget executive summary dashboard](./03-nyc-budget-dashboard/images/tableau_executive_summary.png)](https://public.tableau.com/app/profile/divyasree.uppalapati/viz/NYCExpenseBudgetExecutiveSummary/ExecutiveSummary)
 
 📁 [View Project](./03-nyc-budget-dashboard)
 
 ---
 
 ## Skills
-Python · SQL · pandas · matplotlib · seaborn · scikit-learn · SQLite · DuckDB · ETL · REST APIs · Tableau · Jupyter Notebook
+Python · SQL · pandas · matplotlib · seaborn · scikit-learn · SQLite · DuckDB · Databricks · dbt · GitHub Actions · ETL · REST APIs · Tableau · Jupyter Notebook
