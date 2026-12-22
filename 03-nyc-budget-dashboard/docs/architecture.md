@@ -16,6 +16,9 @@ SQL that differs, and it sits in one macro. This gives a free local fallback and
 **The original pipeline stays.** `sql/` and `etl/pipeline.py` still work on their own. Their output in `data/marts/` is
 the baseline: `etl/publish.py` exports nothing unless all nine dbt tables match it row for row.
 
+**New data is tested before it reaches Databricks.** The [weekly refresh](scheduled_refresh.md) runs the whole dbt project
+on DuckDB first. Bad source data is stopped there, at no cost to the Databricks quota.
+
 **Loads are per publication.** Each publication is a full snapshot, so it is replaced as a unit in one Delta commit
 (`INSERT ... REPLACE WHERE`). Rerunning a load cannot duplicate rows.
 

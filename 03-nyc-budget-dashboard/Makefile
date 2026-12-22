@@ -10,7 +10,7 @@ PYTHON = $(shell for p in python3 python3.14 python3.13 python3.12 python3.11; d
 export
 unexport PYTHON
 
-.PHONY: setup debug load build publish workbook docs all test-local
+.PHONY: setup debug load build publish workbook docs all test-local refresh
 
 setup:            ## create the virtual environment and install everything
 	@test -n "$(PYTHON)" || { echo "Python 3.11 or newer is required. Install it, or run: make setup PYTHON=/path/to/python"; exit 1; }
@@ -42,7 +42,11 @@ all:
 	$(MAKE) publish
 	$(MAKE) workbook
 
+refresh:          ## check the source, and rebuild everything only if it changed
+	$(PY) -m etl.refresh --target $(TARGET)
+
 test-local:       ## quick check without a download or an account
+	$(PY) -m unittest discover tests
 	rm -f data/nyc_budget_fixture.duckdb
 	$(PY) -m etl.fixture
 	NYC_DUCKDB_PATH=$(CURDIR)/data/nyc_budget_fixture.duckdb $(PY) -m etl.load_raw --skip-extract --raw-dir data/fixture

@@ -36,6 +36,14 @@ make all TARGET=databricks    # full run on Databricks (see docs/databricks_setu
 - [Data quality: the nine original checks, what was added, what it found](docs/data_quality.md)
 - [Data dictionary](docs/data_dictionary.md)
 - [Databricks setup](docs/databricks_setup.md)
+- [Scheduled refresh: stages, setup, limits](docs/scheduled_refresh.md)
+
+### Weekly refresh
+
+A GitHub Actions workflow checks NYC Open Data every Monday and can also be started by hand. If the budget data changed,
+it validates the new data on DuckDB, loads it into Databricks, builds and tests it there, and commits the new Tableau
+files. If any check fails, the Tableau files stay as they were. Every run is recorded with its row counts and test
+results. Publishing the new workbook to Tableau Public is still done by hand.
 
 ### What changed in the latest budget
 
@@ -189,6 +197,7 @@ etl/charts.py          Renders images/nyc_budget_overview.png from the marts
 dbt_project/           dbt models, tests, macros and seeds (Databricks or DuckDB)
 etl/load_raw.py        Loads raw publications into the bronze layer
 etl/publish.py         Compares dbt output with the original pipeline, then exports for Tableau
+etl/refresh.py         Scheduled refresh: detects changes, runs every stage, logs the run
 etl/fixture.py         Small test dataset for CI
 sql/01_staging.sql     Type casting, code normalization
 sql/02_dimensions.sql  Agency, fiscal year, publication, unit of appropriation, object class
@@ -209,4 +218,4 @@ images/                README charts and dashboard screenshots
   budget with actuals by agency.
 - Fringe benefits are budgeted centrally (Miscellaneous, agency 098), not in each agency's budget.
   So agency personal-services costs understate full employee cost.
-- Schedule the pipeline (cron or GitHub Actions) for January, April and June, when OMB publishes.
+- The written findings, the chart and the screenshots in this README are not updated by the weekly refresh.

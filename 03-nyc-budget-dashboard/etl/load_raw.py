@@ -76,6 +76,8 @@ def main() -> None:
     p.add_argument("--raw-dir", type=Path, default=RAW_DIR)
     p.add_argument("--skip-extract", action="store_true", help="use raw files already on disk")
     p.add_argument("--full-refresh", action="store_true", help="download and reload every publication")
+    p.add_argument("--reload", nargs="*", default=[], metavar="YYYYMMDD",
+                   help="publications to reload even if their row count matches (corrected in place)")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("databricks").setLevel(logging.WARNING)
@@ -100,7 +102,7 @@ def main() -> None:
                              "Check why before deleting them.")
 
         for pub, expected in sorted(manifest.items()):
-            if not args.full_refresh and loaded.get(pub) == expected:
+            if not args.full_refresh and pub not in args.reload and loaded.get(pub) == expected:
                 continue
             parquet, cols, n = to_parquet(files[pub])
             if n != expected:

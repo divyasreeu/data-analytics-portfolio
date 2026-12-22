@@ -1,0 +1,80 @@
+name: NYC budget data refresh
+# Checks NYC Open Data once a week. If the budget data changed: download, validate on DuckDB, load
+# Databricks, build and test there, then commit the new Tableau files. See etl/refresh.py.
+on:
+  schedule:
+    - cron: "17 14 * * 1" # Mondays 14:17 UTC. Off the hour, when GitHub is less busy.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        default: refresh
+        options:
+          - refresh # only does the work if the source changed
+          - force # rebuild everything even if it did not
+          - validate-only # download and test on DuckDB; no Databricks, nothing published
+permissions:
+  contents: write # to commit the run log and the refreshed files
+concurrency: # never two refreshes at once
+  group: nyc-budget-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: 03-nyc-budget-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 03-nyc-budget-dashboard/requirements*.txt
+      - run: make setup
+      - name: Refresh
+        env:
+          MODE: ${{ inputs.mode || 'refresh' }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_CATALOG: ${{ vars.DATABRICKS_CATALOG || 'workspace' }}
+        run: |
+          case "$MODE" in
+            force) flag=--force ;;
+            validate-only) flag=--validate-only ;;
+            *) flag= ;;
+          esac
+          .venv/bin/python -m etl.refresh --target databricks_token $flag
+      # A failed run commits only its line in the run log. Data files are committed only after success.
+      - name: Commit the results
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ job.status }}
+        run: |
+          [ -f pipeline/run_log.csv ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          status=$(.venv/bin/python -c "import csv; print(list(csv.DictReader(open('pipeline/run_log.csv')))[-1]['status'])")
+          git add pipeline/run_log.csv
+          if [ "$OUTCOME" = success ] && [ "$status" = updated ]; then
+            git add pipeline data/marts tableau/exports tableau/*.twbx
+          fi
+          git diff --cached --quiet && exit 0
+          git commit -m "Budget data refresh: $status"
+          git stash --include-untracked --quiet || true
+          git pull --rebase --quiet
+          git push
+      - name: Keep the dbt logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-results
+          path: |
+            03-nyc-budget-dashboard/dbt_project/target/run_results.json
+            03-nyc-budget-dashboard/dbt_project/logs/dbt.log
+          if-no-files-found: ignore
+          retention-days: 30

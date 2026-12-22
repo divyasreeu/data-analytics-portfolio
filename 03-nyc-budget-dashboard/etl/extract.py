@@ -63,6 +63,24 @@ def list_publications(session: requests.Session) -> dict[str, int]:
     return {row["publication_date"]: int(row["n"]) for row in r.json()}
 
 
+def source_state(session: requests.Session) -> dict[str, dict]:
+    """Return a fingerprint per publication: update time, row count and dollar totals.
+
+    Row counts alone would miss a correction made in place.
+    """
+    r = _get(session, f"{BASE_URL}.json", {
+        "$select": "publication_date, max(:updated_at) AS updated_at, count(*) AS n, "
+                   "sum(adopted_budget_amount) AS adopted, sum(current_modified_budget_amount) AS modified, "
+                   "sum(financial_plan_amount) AS plan",
+        "$group": "publication_date",
+        "$order": "publication_date",
+        "$limit": 10_000,
+    })
+    return {row["publication_date"]: {"updated_at": row["updated_at"], "rows": int(row["n"]),
+                                      **{k: row.get(k) for k in ("adopted", "modified", "plan")}}
+            for row in r.json()}
+
+
 def _count_rows(path: Path) -> int:
     # Count CSV records, not lines: some text fields contain embedded line breaks.
     with path.open(newline="", encoding="utf-8") as f:

@@ -396,9 +396,9 @@ SOURCE = ("Source: NYC Open Data, Expense Budget (mwzb-yiwb). Budgeted amounts, 
           "Net of intra-city transfers. Service areas are this project's grouping.")
 
 
-def build_dashboards() -> list[str]:
+def build_dashboards(last_year: int) -> list[str]:
     overview = dashboard("Overview", [
-        zone_text(2, "NYC Expense Budget, FY2016–FY2027", SOURCE, 0, 0, 62000, 10000),
+        zone_text(2, f"NYC Expense Budget, FY2016–FY{last_year}", SOURCE, 0, 0, 62000, 10000),
         zone_sheet(3, "KPIs", 62000, 0, 38000, 10000, title=False),
         zone_sheet(4, "Budget Trend", 0, 10000, 55000, 41000),
         zone_legend(7, "Budget Trend", f"[{ANN}].[:Measure Names]", 0, 51000, 55000, 4000),
@@ -453,10 +453,10 @@ def dashboard_window(name: str, sheets: list[str], maximized: bool) -> str:
             f"<viewpoints>{views}</viewpoints><active id='-1' /></window>")
 
 
-def build_twb(exec_years: dict[str, int] | None = None) -> str:
+def build_twb(last_year: int, exec_years: dict[str, int] | None = None) -> str:
     """exec_years (question id -> fiscal year) adds the Executive Summary page when given."""
     ann_colors = measure_names_color_map(ANN, {"Calculation_adopted_b": BLUE, "Calculation_modified_b": ORANGE})
-    sheets, dashboards, exec_source = build_worksheets(), build_dashboards(), ""
+    sheets, dashboards, exec_source = build_worksheets(), build_dashboards(last_year), ""
     sheet_names, dashboard_sheets = list(SHEET_NAMES), dict(DASHBOARD_SHEETS)
     if exec_years:
         sheets += build_exec_worksheets(exec_years)
@@ -503,7 +503,9 @@ def main() -> None:
             exec_years = {row["question_id"]: int(row["fiscal_year"]) for row in csv.DictReader(f)}
         tables.append(("rpt_executive_summary", EXEC_COLS))
 
-    twb = build_twb(exec_years)
+    with (args.marts / "tableau_budget_annual.csv").open(newline="") as f:
+        last_year = max(int(row["fiscal_year"]) for row in csv.DictReader(f))
+    twb = build_twb(last_year, exec_years)
     with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(args.out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(TWB_NAME, twb)
         for stem, cols in tables:

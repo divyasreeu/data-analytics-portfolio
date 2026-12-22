@@ -56,6 +56,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--target", choices=TARGETS, default="duckdb")
     p.add_argument("--no-baseline", action="store_true", help="skip the comparison with data/marts")
+    p.add_argument("--check-only", action="store_true", help="compare, but export nothing")
     args = p.parse_args()
 
     local = duckdb.connect()
@@ -72,6 +73,10 @@ def main() -> None:
             print(f"{table:28}{rows:>8}{missing:>9}{extra:>7}  {'MATCH' if not (missing or extra) else 'DIFFERENT'}")
         if bad:
             raise SystemExit(f"{bad} table(s) differ from the baseline. Nothing exported.")
+
+    if args.check_only:
+        print("check only: nothing exported")
+        return
 
     EXPORTS.mkdir(parents=True, exist_ok=True)
     for table in EXPORTED:
