@@ -23,7 +23,7 @@ class RefreshTest(unittest.TestCase):
         env = {"DATABRICKS_HOST": "h", "DATABRICKS_HTTP_PATH": "p", "DATABRICKS_TOKEN": "t"}
         for patch in (mock.patch.multiple(refresh, ROOT=self.dir, STATE=self.dir / "state.json",
                                           RUN_LOG=self.dir / "log.csv", RUN_RESULTS=self.dir / "results.json",
-                                          PREFLIGHT_DB=self.dir / "pre.duckdb", run=self.fake_run),
+                                          PREFLIGHT_DB=self.dir / "pre.duckdb", RETRY_WAIT=0, run=self.fake_run),
                       mock.patch.dict("os.environ", env)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -80,6 +80,35 @@ class RefreshTest(unittest.TestCase):
         self.assertFalse(self.ran("etl.publish --target databricks_token"))
         self.assertFalse(self.ran("build_workbook"))
         self.assertEqual(self.state(), OLD)
+
+    def databricks_builds(self, *outcomes):
+        """Give each Databricks build in turn a dbt status. Anything but 'pass' makes it exit with an error."""
+        left = list(outcomes)
+
+        def run(*cmd, **_):
+            self.fake_run(*cmd)
+            if "build --target databricks_token" in self.commands[-1]:
+                status = left.pop(0)
+                refresh.RUN_RESULTS.write_text(json.dumps({"results": [{"unique_id": "test.x", "status": status}]}))
+                if status != "pass":
+                    raise subprocess.CalledProcessError(1, "dbt")
+        with mock.patch.object(refresh, "run", run):
+            record = self.go({**OLD, "20270115": PUB})
+        return record, sum("build --target databricks_token" in c for c in self.commands)
+
+    def test_databricks_error_is_retried_once(self):
+        record, builds = self.databricks_builds("error", "pass")
+        self.assertEqual((record["status"], record["tests_passed"], record["tests_failed"], builds), ("updated", 1, 0, 2))
+
+    def test_second_databricks_error_stops_the_run(self):
+        record, builds = self.databricks_builds("error", "error")
+        self.assertEqual((record["status"], record["failed_stage"], builds), ("failed", "build", 2))
+        self.assertFalse(self.ran("etl.publish --target databricks_token"))
+
+    def test_failed_data_test_is_never_retried(self):
+        record, builds = self.databricks_builds("fail")
+        self.assertEqual((record["status"], record["failed_stage"], builds), ("failed", "build", 1))
+        self.assertFalse(self.ran("etl.publish --target databricks_token"))
 
     def test_withdrawn_publication_stops_the_run(self):
         record = self.go({"20260630": PUB})

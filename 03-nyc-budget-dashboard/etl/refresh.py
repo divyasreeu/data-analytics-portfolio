@@ -36,6 +36,7 @@ STATE = ROOT / "pipeline" / "source_state.json"
 RUN_LOG = ROOT / "pipeline" / "run_log.csv"
 RUN_RESULTS = ROOT / "dbt_project" / "target" / "run_results.json"
 PREFLIGHT_DB = ROOT / "data" / "nyc_budget_preflight.duckdb"
+RETRY_WAIT = 30  # seconds
 LOG_COLUMNS = ["started_at", "finished_at", "trigger", "target", "status", "failed_stage", "source_updated_at",
                "publications", "source_rows", "changed_publications", "tests_passed", "tests_warned", "tests_failed",
                "tables_matched", "databricks_seconds", "run_url"]
@@ -64,6 +65,22 @@ def dbt_build(target: str, record: dict, env: dict | None = None) -> None:
                      if r["unique_id"].startswith("test.")]
             record.update(tests_passed=tests.count("pass"), tests_warned=tests.count("warn"),
                           tests_failed=tests.count("fail") + tests.count("error"))
+
+
+def dbt_build_with_retry(target: str, record: dict) -> None:
+    """Build on Databricks, trying once more after an error such as a lock conflict on its side.
+
+    A failed data test is never retried: that is a problem with the data, not with Databricks.
+    """
+    try:
+        dbt_build(target, record)
+    except subprocess.CalledProcessError:
+        results = json.loads(RUN_RESULTS.read_text())["results"] if RUN_RESULTS.exists() else []
+        if any(r["status"] == "fail" for r in results):
+            raise
+        print(f"\nThe build hit an error, but no data test failed. Trying once more in {RETRY_WAIT}s.", flush=True)
+        time.sleep(RETRY_WAIT)
+        dbt_build(target, record)
 
 
 def refresh(args: argparse.Namespace, record: dict) -> None:
@@ -123,7 +140,7 @@ def refresh(args: argparse.Namespace, record: dict) -> None:
             stage("load")
             run(py, "-m", "etl.load_raw", "--target", args.target, "--skip-extract", "--reload", *changed)
             stage("build")
-            dbt_build(args.target, record)
+            dbt_build_with_retry(args.target, record)
             stage("publish")
             run(py, "-m", "etl.publish", "--target", args.target)
         finally:

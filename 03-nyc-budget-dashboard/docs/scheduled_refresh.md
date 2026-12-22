@@ -12,7 +12,7 @@
 | baseline | Rebuilds `data/marts/` with the original pipeline and its nine checks | Nothing is committed |
 | validate | Builds and tests the whole dbt project on DuckDB, then compares nine tables with the baseline | Databricks is never contacted |
 | load | Loads only the new or changed publications into Databricks | Tableau files stay as they were |
-| build | Runs every dbt model and test on Databricks | Tableau files stay as they were |
+| build | Runs every dbt model and test on Databricks. Retried once after a Databricks error, never after a failed data test | Tableau files stay as they were |
 | publish | Compares Databricks with the baseline, then writes the Tableau files | Tableau files stay as they were |
 | workbooks | Rebuilds both `.twbx` files. The refreshed files are then committed to `main` | Nothing is committed |
 
