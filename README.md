@@ -27,9 +27,9 @@ Analyst working in SQL and Python, with a background in security and cloud data.
 **Dataset:** 5,000 customer records with subscription and engagement data (public practice dataset)  
 
 **Key Findings:**
-- Low engagement has the strongest link to churn: churned customers average only 5.92 watch hours vs. 17.45 for retained customers (Welch's t-test, p < 0.001, Cohen's d = -1.09)
-- Basic plan subscribers churn at 61.83%, 16 to 18 percentage points higher than Standard and Premium (chi-square, p < 0.001, Cramér's V = 0.16)
-- A logistic regression model averages 88.0% accuracy in five-fold stratified cross-validation against a 50.3% baseline, catching 88% of customers who actually churned
+- Low engagement has the strongest link to churn: churned customers average only 5.92 watch hours vs. 17.45 for retained customers (Welch's t = -38.50, p < 0.001, 95% CI for the difference: -12.12 to -10.94 hours, Hedges' g = -1.09)
+- Basic plan subscribers churn at 61.83%, 16 to 18 percentage points higher than Standard and Premium (χ² = 133.28, df = 2, p < 0.001, Cramér's V = 0.163)
+- A logistic regression model averages 88.0% accuracy (SD 0.7 points) in five-fold stratified cross-validation against a 50.3% baseline, and catches 88.2% of customers who actually churned (recall, SD 2.0 points)
 
 ![Netflix churn charts](./02-netflix-churn-analysis/netflix_churn_analysis.png)
 
